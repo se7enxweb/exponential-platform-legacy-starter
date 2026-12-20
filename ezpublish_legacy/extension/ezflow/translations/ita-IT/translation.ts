@@ -41,7 +41,7 @@
     </message>
     <message>
         <source>Past year</source>
-        <translation>L&apos;anno scorso</translation>
+        <translation>L'anno scorso</translation>
     </message>
     <message>
         <source>Select block</source>
@@ -73,15 +73,15 @@
     </message>
     <message>
         <source>Publish the contents of the draft that is being edited. The draft will become the published version of the object.</source>
-        <translation>Pubblica i contenuti della bozza che stai modificando. La bozza diverrà la versione pubblicata dell&apos;oggetto.</translation>
+        <translation>Pubblica i contenuti della bozza che stai modificando. La bozza diverrà la versione pubblicata dell'oggetto.</translation>
     </message>
     <message>
         <source>Store draft</source>
-        <translation>Registra la bozza</translation>
+        <translation>Salva bozza</translation>
     </message>
     <message>
         <source>Store the contents of the draft that is being edited and continue editing. Use this button to periodically save your work while editing.</source>
-        <translation>Registra i contenuti della bozza che stai modificando e continua con le modifiche. Usa questo pulsante per salvare periodicamente il tuo lavoro mentre modifichi.</translation>
+        <translation>Salva i contenuti della bozza che stai modificando e continua con le modifiche. Usa questo pulsante per salvare periodicamente il tuo lavoro mentre modifichi.</translation>
     </message>
     <message>
         <source>Discard draft</source>
@@ -136,8 +136,8 @@
 <context>
     <name>design/admin/page/push</name>
     <message>
-        <source>Choose placement for &quot;%node_name&quot;</source>
-        <translation>Scegli la collocazione per &quot;%node_name&quot;</translation>
+        <source>Choose placement for "%node_name"</source>
+        <translation>Scegli la collocazione per "%node_name"</translation>
     </message>
     <message>
         <source>Select frontpage</source>
@@ -161,7 +161,7 @@
     </message>
     <message>
         <source>Store</source>
-        <translation>Registra</translation>
+        <translation>Salva</translation>
     </message>
 </context>
 <context>
@@ -222,7 +222,7 @@
     </message>
     <message>
         <source>Past year</source>
-        <translation>L&apos;anno scorso</translation>
+        <translation>L'anno scorso</translation>
     </message>
     <message>
         <source>Results</source>
@@ -250,7 +250,7 @@
     </message>
     <message>
         <source>Store draft</source>
-        <translation>Registra la bozza</translation>
+        <translation>Salva bozza</translation>
     </message>
     <message>
         <source>Discard draft</source>
@@ -274,6 +274,74 @@
         <source>Skip to main content</source>
         <translation>Vai al livello principale</translation>
     </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatico</translation>
+    </message>
+    <message>
+        <source>Breadcrumb</source>
+        <translation>Percorso di navigazione</translation>
+    </message>
+    <message>
+        <source>Copyright</source>
+        <translation>Copyright</translation>
+    </message>
+    <message>
+        <source>Dark mode</source>
+        <translation>Modalità scura</translation>
+    </message>
+    <message>
+        <source>Documentation</source>
+        <translation>Documentazione</translation>
+    </message>
+    <message>
+        <source>Light mode</source>
+        <translation>Modalità chiara</translation>
+    </message>
+    <message>
+        <source>Main</source>
+        <translation>Principale</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>Menu</translation>
+    </message>
+    <message>
+        <source>Powered by</source>
+        <translation>Realizzato con</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Cerca</translation>
+    </message>
+    <message>
+        <source>Search text:</source>
+        <translation>Testo ricerca:</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation>Sezioni</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Accedi</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Esci</translation>
+    </message>
+    <message>
+        <source>Site map</source>
+        <translation>Mappa sito</translation>
+    </message>
+    <message>
+        <source>Tag cloud</source>
+        <translation>Nuvola di tag</translation>
+    </message>
+    <message>
+        <source>This site</source>
+        <translation>Questo sito</translation>
+    </message>
 </context>
 <context>
     <name>design/ezflow/parts/website_toolbar</name>
@@ -283,6 +351,10 @@
     </message>
     <message>
         <source>Add to block in frontpage</source>
+        <translation>Spingi al blocco</translation>
+    </message>
+    <message>
+        <source>Push to block</source>
         <translation>Spingi al blocco</translation>
     </message>
 </context>
@@ -397,11 +469,11 @@
     </message>
     <message>
         <source>m</source>
-        <translation>m</translation>
+        <translation>min</translation>
     </message>
     <message>
         <source>s</source>
-        <translation>s</translation>
+        <translation>sec</translation>
     </message>
     <message>
         <source>left</source>
@@ -461,7 +533,7 @@
     </message>
     <message>
         <source>Online:</source>
-        <translation>Online:</translation>
+        <translation>Online dal:</translation>
     </message>
     <message>
         <source>History:</source>
@@ -485,7 +557,7 @@
     </message>
     <message>
         <source>Publishing schedule for: </source>
-        <translation>Pubblicazione programmata per:</translation>
+        <translation>Pubblicazione programmata per: </translation>
     </message>
 </context>
 <context>
@@ -517,24 +589,8 @@
         <translation>Imposta layout</translation>
     </message>
     <message>
-        <source>Block name:</source>
-        <translation type="obsolete">Nome blocco:</translation>
-    </message>
-    <message>
-        <source>Block type:</source>
-        <translation type="obsolete">Tipo blocco:</translation>
-    </message>
-    <message>
         <source>Add block</source>
         <translation>Aggiungi blocco</translation>
-    </message>
-    <message>
-        <source>Expand</source>
-        <translation type="obsolete">Espandi</translation>
-    </message>
-    <message>
-        <source>Collapse</source>
-        <translation type="obsolete">Comprimi</translation>
     </message>
     <message>
         <source>Expand All</source>
@@ -544,12 +600,28 @@
         <source>Collapse All</source>
         <translation>Comprimi tutti</translation>
     </message>
+    <message>
+        <source>Block name:</source>
+        <translation>Nome del blocco:</translation>
+    </message>
+    <message>
+        <source>Block type:</source>
+        <translation>Tipo di blocco:</translation>
+    </message>
+    <message>
+        <source>Expand</source>
+        <translation>Espandi</translation>
+    </message>
+    <message>
+        <source>Collapse</source>
+        <translation>Comprimi</translation>
+    </message>
 </context>
 <context>
     <name>design/standard/page/push</name>
     <message>
-        <source>Choose placement for &quot;%node_name&quot;</source>
-        <translation>Scegli la collocazione per &quot;%node_name&quot;</translation>
+        <source>Choose placement for "%node_name"</source>
+        <translation>Scegli la collocazione per "%node_name"</translation>
     </message>
     <message>
         <source>Select frontpage</source>
@@ -577,18 +649,18 @@
     </message>
     <message>
         <source>Store</source>
-        <translation>Registra</translation>
+        <translation>Salva</translation>
     </message>
 </context>
 <context>
     <name>ezflow/push</name>
     <message>
-        <source>Add to block in frontpage</source>
-        <translation type="obsolete">Spingi al blocco</translation>
-    </message>
-    <message>
         <source>Push to block</source>
         <translation>Spingi al blocco</translation>
+    </message>
+    <message>
+        <source>Add to block in frontpage</source>
+        <translation>Aggiungi a un blocco della pagina iniziale</translation>
     </message>
 </context>
 <context>
@@ -596,6 +668,70 @@
     <message>
         <source>eZ Page swap workflow event</source>
         <translation>Evento workflow scambio eZ Page</translation>
+    </message>
+</context>
+<context>
+    <name>design/ezflow/block</name>
+    <message>
+        <source>Next</source>
+        <translation>Successivo</translation>
+    </message>
+    <message>
+        <source>Poll results</source>
+        <translation>Risultati sondaggio</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Precedente</translation>
+    </message>
+    <message>
+        <source>Read more</source>
+        <translation>Leggi di più</translation>
+    </message>
+    <message>
+        <source>Show all</source>
+        <translation>Mostra tutto</translation>
+    </message>
+</context>
+<context>
+    <name>design/ezflow/full/article</name>
+    <message>
+        <source>Comments</source>
+        <translation>Commenti</translation>
+    </message>
+    <message>
+        <source>New comment</source>
+        <translation>Nuovo Commento</translation>
+    </message>
+</context>
+<context>
+    <name>design/ezflow/full/event</name>
+    <message>
+        <source>Calendar</source>
+        <translation>Calendario</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Categoria</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Da</translation>
+    </message>
+    <message>
+        <source>Past events</source>
+        <translation>Eventi trascorsi</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>A</translation>
+    </message>
+</context>
+<context>
+    <name>design/ezflow/full/feedback_form</name>
+    <message>
+        <source>Send form</source>
+        <translation>Invia modulo</translation>
     </message>
 </context>
 </TS>

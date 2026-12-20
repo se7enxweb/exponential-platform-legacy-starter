@@ -1,6 +1,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ Image Editor extension for eZ Publish
 // SOFTWARE RELEASE: 0.1 (preview only)
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -37,7 +38,7 @@ ezie.gui.config.bind.tool_rotation_show = function() {
         },
         function(api) {
             ezie.gui.config.bind.tool_rotation_slider_api = api;
-            $("#optsRotation input[name='angle']:first").keyup(function(){
+            $("#optsRotation input[name='angle']:first").on('keyup', function(){
                 $.log('kikou on tapote');
                 if ($(this).val() >= 0 && $(this).val() <= 359)
                     ezie.gui.config.bind.tool_rotation_slider_api.set($(this).val());

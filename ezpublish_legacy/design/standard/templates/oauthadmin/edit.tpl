@@ -1,68 +1,79 @@
-{* Main window *}
+{* Editing a REST application: oauthadmin/edit/<id>. The form, its fields (Name, Description, RedirectURIs, and for a new one ClientType and ClientIdentifier) and its
+   buttons (StoreButton, DiscardButton) are those of the old page. A new application gets its client identifier and
+   secret when it is first stored. Styles: parts/style.tpl. *}
+{include uri='design:oauthadmin/parts/style.tpl'}
+{def $modified = cond( $application.updated|ne(0), $application.updated, $application.created )
+     $owner_name = '?'}
+{if $application.owner}{set $owner_name = $application.owner.contentobject.name}{/if}
+
 <form action={concat( 'oauthadmin/edit/', $application.id )|ezurl} method="post" id="ClassEdit" name="ApplicationEdit">
 
-<div class="context-block">
-{* DESIGN: Header START *}<div class="box-header">
+<div class="context-block exp-oauth">
 
-<h1 class="context-title" title="{'Application name'|i18n( 'design/admin/class/view' )}">
-    {'Edit application <%application_name>'|i18n( 'extension/oauthadmin',, hash( '%application_name', $application.name ) )|wash}
-</h1>
+<div class="box-header"><div class="box-ml">
+<h1 class="context-title">{if $is_new}{'New REST application'|i18n( 'extension/oauthadmin' )}{else}{'Edit application <%application_name>'|i18n( 'extension/oauthadmin',, hash( '%application_name', $application.name ) )|wash}{/if}</h1>
+</div></div>
 
-{* DESIGN: Mainline *}<div class="header-mainline"></div>
+<div class="box-bc"><div class="box-ml"><div class="box-content">
 
-{* DESIGN: Header END *}</div>
+{include uri='design:oauthadmin/parts/tabs.tpl' current='applications'}
 
-{* DESIGN: Content START *}
-<div class="box-content">
-
-<div class="context-information">
-{if $application.updated|ne(0)}
-    {def $modified=$application.updated}
+{if $is_new}
+<p class="exp-intro">{'Name the application, choose its type and give the addresses it receives users back at after they authorized it. Its client identifier and, for a confidential client, its secret are made when you store it, and shown on its page.'|i18n( 'design/admin/oauthadmin' )}</p>
 {else}
-    {def $modified=$application.created}
+<p class="exp-intro">{'Last modified: %modified by %owner'|i18n( 'extension/oauthadmin',, hash( '%modified', $modified|l10n( shortdatetime ), '%owner', $owner_name ) )|wash}</p>
 {/if}
-<p class="left modified">{'Last modified'|i18n( 'extension/oauthadmin' )}:&nbsp;{$modified|l10n( shortdatetime )} by {$application.owner.contentobject.name|wash}</p>
-{undef $modified}
-<div class="break"></div>
+
+{if $errors|count|gt(0)}
+<div class="exp-feedback is-bad" role="alert">
+    <strong>{'The application was not stored:'|i18n( 'design/admin/oauthadmin' )}</strong>
+    <ul>{foreach $errors as $error}<li>{$error|wash}</li>{/foreach}</ul>
 </div>
+{/if}
 
-<div class="context-attributes">
-
-    {* Name. *}
-    <div class="block">
-    <label for="ApplicationName">{'Name'|i18n( 'extension/oauthadmin' )}:</label>
-    <input class="box" type="text" id="ApplicationName" name="Name" size="30" value="{$application.name|wash}" title="{'Use this field to set the application name.'|i18n( 'extension/oauthadmin' )|wash}" />
+<div class="exp-form">
+    <div class="exp-field">
+        <label for="ApplicationName">{'Name'|i18n( 'extension/oauthadmin' )}</label>
+        <input type="text" id="ApplicationName" name="Name" maxlength="100" required="required" value="{$application.name|wash}" aria-describedby="ApplicationNameHint" />
+        <span class="exp-hint" id="ApplicationNameHint">{'Shown to users when the application asks for their authorization.'|i18n( 'design/admin/oauthadmin' )}</span>
     </div>
-
-    {* Description. *}
-    <div class="block">
-    <label for="ApplicationDescription">{'Description'|i18n( 'extension/oauthadmin' )}:</label>
-    <input class="box" type="text" id="ApplicationDescription" name="Description" size="30" value="{$application.description|wash}" title="{'Use this field to set the informal application description.'|i18n( 'extension/oauthadmin' )|wash}" />
+    <div class="exp-field">
+        <label for="ApplicationDescription">{'Description'|i18n( 'extension/oauthadmin' )}</label>
+        <textarea id="ApplicationDescription" name="Description" rows="3">{$application.description|wash}</textarea>
     </div>
-
-    {* Endpoint URI. *}
-    <div class="block">
-    <label for="ApplicationEndpointUri">{'Endpoint URI'|i18n( 'extension/oauthadmin' )}:</label>
-    <input class="box" type="text" id="ApplicationEndpointUri" name="EndPointURI" size="30" value="{$application.endpoint_uri|wash}" title="{'Use this field to set the application endpoint URI.'|i18n( 'extension/oauthadmin' )|wash}" />
+    {if $is_new}
+    <fieldset class="exp-field">
+        <legend>{'Client type'|i18n( 'design/admin/oauthadmin' )}</legend>
+        <ul class="exp-radios">
+            <li><label><input type="radio" name="ClientType" value="confidential"{if $client_type|ne('public')} checked="checked"{/if} aria-describedby="ClientTypeHint" /><span>{'Confidential: a server application that keeps a client secret'|i18n( 'design/admin/oauthadmin' )}</span></label></li>
+            <li><label><input type="radio" name="ClientType" value="public"{if $client_type|eq('public')} checked="checked"{/if} aria-describedby="ClientTypeHint" /><span>{'Public: a mobile, desktop or browser application without a secret'|i18n( 'design/admin/oauthadmin' )}</span></label></li>
+        </ul>
+        <span class="exp-hint" id="ClientTypeHint">{'A public client has no secret and must sign users in with PKCE (S256). Choose it for apps installed on devices and for single-page web applications. The type cannot be changed later.'|i18n( 'design/admin/oauthadmin' )}</span>
+    </fieldset>
+    <div class="exp-field">
+        <label for="ApplicationClientId">{'Client identifier'|i18n( 'extension/oauthadmin' )}</label>
+        <input type="text" id="ApplicationClientId" name="ClientIdentifier" maxlength="64" value="{$client_identifier|wash}" pattern="[A-Za-z0-9._\-]{3,64}" placeholder="exponential-app" aria-describedby="ApplicationClientIdHint" spellcheck="false" autocomplete="off" />
+        <span class="exp-hint" id="ApplicationClientIdHint">{'Leave empty for a random identifier. A public application that is the same everywhere, such as the Exponential App, uses a fixed one (exponential-app): 3 to 64 letters, digits, dots, hyphens or underscores.'|i18n( 'design/admin/oauthadmin' )}</span>
     </div>
-
+    {/if}
+    <div class="exp-field">
+        <label for="ApplicationRedirectUris">{'Redirect URIs'|i18n( 'design/admin/oauthadmin' )}</label>
+        <textarea id="ApplicationRedirectUris" name="RedirectURIs" rows="4" spellcheck="false" placeholder="https://app.example.com/oauth/callback" aria-describedby="ApplicationRedirectUrisHint">{$redirect_uris|wash}</textarea>
+        <span class="exp-hint" id="ApplicationRedirectUrisHint">{'One address per line. Authorization codes and tokens are only ever sent to one of these addresses, compared exactly; an http address on 127.0.0.1 or [::1] matches with any port (desktop applications). A public client may use https, a loopback address or a scheme in reverse domain order, such as com.example.app:/oauth/callback.'|i18n( 'design/admin/oauthadmin' )}</span>
+    </div>
 </div>
 
-{* DESIGN: Content END *}</div>
+<div class="exp-bar" id="controlbar-bottom">
+    <span class="exp-meta">{if $is_new}{'Cancel removes this new application again.'|i18n( 'design/admin/oauthadmin' )}{else}{'Cancel leaves the application as it was.'|i18n( 'design/admin/oauthadmin' )}{/if}</span>
+    <div class="exp-actions">
+        <button class="exp-btn" type="submit" name="DiscardButton" value="{'Cancel'|i18n( 'design/admin/class/edit' )}" formnovalidate="formnovalidate" title="{'Discard all changes and exit from edit mode.'|i18n( 'design/admin/class/edit' )|wash}">{'Cancel'|i18n( 'design/admin/class/edit' )}</button>
+        <button class="exp-btn exp-btn-primary" type="submit" name="StoreButton" value="{'OK'|i18n( 'extension/oauthadmin' )}" title="{'Store changes and exit from edit mode.'|i18n( 'design/admin/class/edit' )|wash}">{'OK'|i18n( 'extension/oauthadmin' )}</button>
+    </div>
+</div>
 
-<div id="controlbar-bottom" class="controlbar">
-{* DESIGN: Control bar START *}<div class="box-bc"><div class="box-ml">
-<div class="block">
-<div class="element">
-    <input class="defaultbutton" type="submit" name="StoreButton" value="{'OK'|i18n( 'extension/oauthadmin' )}" title="{'Store changes and exit from edit mode.'|i18n( 'design/admin/class/edit' )|wash}" />
-
-    <input class="button" type="submit" name="DiscardButton" value="{'Cancel'|i18n( 'design/admin/class/edit' )}" title="{'Discard all changes and exit from edit mode.'|i18n( 'design/admin/class/edit' )|wash}" />
-</div>
-<div class="float-break"></div>
-</div>
-{* DESIGN: Control bar END *}</div></div>
-</div>
+</div></div></div>
 
 </div>
 
 </form>
+{undef $modified $owner_name}

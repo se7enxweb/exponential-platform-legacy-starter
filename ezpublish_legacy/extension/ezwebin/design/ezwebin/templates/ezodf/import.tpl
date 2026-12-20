@@ -1,6 +1,4 @@
 <div class="border-box">
-<div class="border-tl"><div class="border-tr"><div class="border-tc"></div></div></div>
-<div class="border-ml"><div class="border-mr"><div class="border-mc">
 
 <form enctype="multipart/form-data" method="post" action={"/ezodf/import"|ezurl}>
 {if $error}
@@ -18,7 +16,7 @@
 </div>
 
 <div class="object-right">
- <img src={"ooo_logo.gif"|ezimage} alt="OpenOffice.org" />
+ <img src={"ooo_logo.gif"|ezimage} alt="OpenOffice.org">
 </div>
 
 {section show=eq($oo_mode,'imported')}
@@ -48,16 +46,16 @@
 
 
 <p>
-{"You can import OpenOffice.org Writer documents directly into eZ publish from this page. You are
-asked where to place the document and eZ publish does the rest. The document is converted into
+{"You can import OpenOffice.org Writer documents directly into Exponential from this page. You are
+asked where to place the document and Exponential does the rest. The document is converted into
 the appropriate class during the import, you get a notice about this after the import is done.
 Images are placed in the media library so you can re-use them in other articles."|i18n("design/ezwebin/ezodf/import")}
 </p>
 
 <p>
     <label for="oo_file">{'File:'|i18n( 'design/ezwebin/ezodf/import' )}</label>
-    <input type="hidden" name="MAX_FILE_SIZE" value="40000000"/>
-    <input class="box" name="oo_file" type="file" />
+    <input type="hidden" name="MAX_FILE_SIZE" value="40000000">
+    <input class="box" name="oo_file" type="file">
 </p>
 {def $locale_list = ezini( 'RegionalSettings', 'SiteLanguageList' )}
 {if $locale_list|count|gt( 1 )}
@@ -101,19 +99,17 @@ Images are placed in the media library so you can re-use them in other articles.
     {/if}
 </p>
 {else}
-    <input type="hidden" name="Locale" value="{$locale_list.0}" />
+    <input type="hidden" name="Locale" value="{$locale_list.0}">
 {/if}
 {undef $locale_list}
 
 
 <div class="block">
-    <input class="button" type="submit" name="StoreButton" value="{'Upload file'|i18n('design/ezwebin/ezodf/import')}" />
+    <input class="button" type="submit" name="StoreButton" value="{'Upload file'|i18n('design/ezwebin/ezodf/import')}">
 </div>
 
 {/section}
 
 </form>
 
-</div></div></div>
-<div class="border-bl"><div class="border-br"><div class="border-bc"></div></div></div>
 </div>

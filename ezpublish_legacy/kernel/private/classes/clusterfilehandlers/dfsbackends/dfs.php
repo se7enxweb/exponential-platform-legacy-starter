@@ -2,6 +2,7 @@
 /**
  * File containing the eZDFSFileHandlerDFSBackend class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -235,6 +236,10 @@ class eZDFSFileHandlerDFSBackend implements eZDFSFileHandlerDFSBackendInterface
     /**
      * Creates the file $filePath on DFS with content $contents
      *
+     * The contents are written under a temporary name in the same folder and then renamed, as copyToDFS() does: the
+     * share is read by the other servers while it is written, and a server that copied the file in the middle of
+     * the write got half of it ("Size ... of written data ... does not match expected size").
+     *
      * @param string $filePath
      * @param binary $contents
      *
@@ -245,7 +250,7 @@ class eZDFSFileHandlerDFSBackend implements eZDFSFileHandlerDFSBackendInterface
         $this->accumulatorStart();
 
         $filePath = $this->makeDFSPath( $filePath );
-        $ret = $this->createFile( $filePath, $contents, false );
+        $ret = $this->createFile( $filePath, $contents, true );
 
         $this->accumulatorStop();
 
@@ -332,7 +337,7 @@ class eZDFSFileHandlerDFSBackend implements eZDFSFileHandlerDFSBackendInterface
 
     protected function fixPermissions( $filePath )
     {
-        chmod( $filePath, $this->filePermissionMask );
+        chmod( $filePath, eZFile::fileMode( $this->filePermissionMask ) );
     }
 
     /**
@@ -375,7 +380,10 @@ class eZDFSFileHandlerDFSBackend implements eZDFSFileHandlerDFSBackendInterface
      */
     public function getDfsFileSize( $filePath )
     {
-        return filesize( $this->makeDFSPath( $filePath ) );
+        // the shared disk is NFS: a size cached by an earlier stat in this process may be out of date
+        $path = $this->makeDFSPath( $filePath );
+        clearstatcache( true, $path );
+        return @filesize( $path );
     }
 
     /**

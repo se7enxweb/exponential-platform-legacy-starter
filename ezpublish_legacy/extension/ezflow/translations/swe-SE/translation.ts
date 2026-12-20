@@ -17,7 +17,7 @@
     </message>
     <message>
         <source>Section to search</source>
-        <translation>Avdelning att söka i</translation>
+        <translation>Sektion att söka i</translation>
     </message>
     <message>
         <source>Date range</source>
@@ -89,11 +89,11 @@
     </message>
     <message>
         <source>Are you sure you want to discard the draft?</source>
-        <translation>Vill du verkligen kasta utkastet?</translation>
+        <translation>Är du säker på att du vill kasta utkastet?</translation>
     </message>
     <message>
         <source>Discard the draft that is being edited. This will also remove the translations that belong to the draft (if any).</source>
-        <translation>Kasta det aktuella utkastet. Det innebär att även eventuella översättningar som hör till kastas.</translation>
+        <translation>Kasta utkastet som redigeras. Detta tar också bort översättningarna som hör till utkastet (om några).</translation>
     </message>
 </context>
 <context>
@@ -120,8 +120,8 @@
 <context>
     <name>design/admin/page/push</name>
     <message>
-        <source>Choose placement for &quot;%node_name&quot;</source>
-        <translation>Välj plats för &quot;%node_name&quot;</translation>
+        <source>Choose placement for "%node_name"</source>
+        <translation>Välj plats för "%node_name"</translation>
     </message>
     <message>
         <source>Select frontpage</source>
@@ -182,7 +182,7 @@
     </message>
     <message>
         <source>Section to search</source>
-        <translation>Avdelning att söka i</translation>
+        <translation>Sektion att söka i</translation>
     </message>
     <message>
         <source>Date range</source>
@@ -258,6 +258,74 @@
         <source>Skip to main content</source>
         <translation>Hoppas till huvudinnehåll</translation>
     </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatisk</translation>
+    </message>
+    <message>
+        <source>Breadcrumb</source>
+        <translation>Sökvägsmeny</translation>
+    </message>
+    <message>
+        <source>Copyright</source>
+        <translation>Copyright</translation>
+    </message>
+    <message>
+        <source>Dark mode</source>
+        <translation>Mörkt läge</translation>
+    </message>
+    <message>
+        <source>Documentation</source>
+        <translation>Dokumentation</translation>
+    </message>
+    <message>
+        <source>Light mode</source>
+        <translation>Ljust läge</translation>
+    </message>
+    <message>
+        <source>Main</source>
+        <translation>Huvud</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>Meny</translation>
+    </message>
+    <message>
+        <source>Powered by</source>
+        <translation>Drivs av</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Sök</translation>
+    </message>
+    <message>
+        <source>Search text:</source>
+        <translation>Sökuttryck:</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation>Sektioner</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Logga in</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Logga ut</translation>
+    </message>
+    <message>
+        <source>Site map</source>
+        <translation>Webbplatskarta</translation>
+    </message>
+    <message>
+        <source>Tag cloud</source>
+        <translation>Taggmoln</translation>
+    </message>
+    <message>
+        <source>This site</source>
+        <translation>Den här webbplatsen</translation>
+    </message>
 </context>
 <context>
     <name>design/ezflow/parts/website_toolbar</name>
@@ -269,6 +337,10 @@
         <source>Add to block in frontpage</source>
         <translation>Lägg till i block på framsidan</translation>
     </message>
+    <message>
+        <source>Push to block</source>
+        <translation>Flytta till block</translation>
+    </message>
 </context>
 <context>
     <name>design/iphone/collectedinfo/poll</name>
@@ -278,11 +350,11 @@
     </message>
     <message>
         <source>Please log in to vote on this poll.</source>
-        <translation>Logga in för att rösta i undersökningen.</translation>
+        <translation>Logga in för att rösta i denna enkät.</translation>
     </message>
     <message>
         <source>You have already voted for this poll.</source>
-        <translation>Du verkar redan ha röstat i den här undersökningen. </translation>
+        <translation>Du har redan röstat i den här omröstningen.</translation>
     </message>
     <message>
         <source>Votes</source>
@@ -357,7 +429,7 @@
     </message>
     <message>
         <source>Remove</source>
-        <translation>ta bort</translation>
+        <translation>Ta bort</translation>
     </message>
     <message>
         <source>Are you sure you want to remove this block?</source>
@@ -385,7 +457,6 @@
     </message>
     <message>
         <source>s</source>
-        <translatorcomment>för lite kontext</translatorcomment>
         <translation>s</translation>
     </message>
     <message>
@@ -410,7 +481,6 @@
     </message>
     <message>
         <source>hour</source>
-        <translatorcomment>för lite kontext</translatorcomment>
         <translation>timme</translation>
     </message>
     <message>
@@ -471,7 +541,7 @@
     </message>
     <message>
         <source>Publishing schedule for: </source>
-        <translation>Publiceringsschema för:</translation>
+        <translation>Publiceringsschema för: </translation>
     </message>
 </context>
 <context>
@@ -514,12 +584,28 @@
         <source>Collapse All</source>
         <translation>Dölj alla detaljer</translation>
     </message>
+    <message>
+        <source>Block name:</source>
+        <translation>Blocknamn:</translation>
+    </message>
+    <message>
+        <source>Block type:</source>
+        <translation>Blocktyp:</translation>
+    </message>
+    <message>
+        <source>Expand</source>
+        <translation>Expandera</translation>
+    </message>
+    <message>
+        <source>Collapse</source>
+        <translation>Fäll ihop</translation>
+    </message>
 </context>
 <context>
     <name>design/standard/page/push</name>
     <message>
-        <source>Choose placement for &quot;%node_name&quot;</source>
-        <translation>Välj plats för &quot;%node_name&quot;</translation>
+        <source>Choose placement for "%node_name"</source>
+        <translation>Välj plats för "%node_name"</translation>
     </message>
     <message>
         <source>Select frontpage</source>
@@ -556,12 +642,80 @@
         <source>Push to block</source>
         <translation>Flytta till block</translation>
     </message>
+    <message>
+        <source>Add to block in frontpage</source>
+        <translation>Lägg till i block på startsidan</translation>
+    </message>
 </context>
 <context>
     <name>kernel/workflow/event</name>
     <message>
         <source>eZ Page swap workflow event</source>
-        <translation type="unfinished">Arbetsflödeshändelse  för eZ-sidomkastning</translation>
+        <translation>Arbetsflödeshändelse för byte av eZ Page</translation>
+    </message>
+</context>
+<context>
+    <name>design/ezflow/block</name>
+    <message>
+        <source>Next</source>
+        <translation>Nästa</translation>
+    </message>
+    <message>
+        <source>Poll results</source>
+        <translation>Omröstningsresultat</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Föregående</translation>
+    </message>
+    <message>
+        <source>Read more</source>
+        <translation>Läs mer</translation>
+    </message>
+    <message>
+        <source>Show all</source>
+        <translation>Visa alla</translation>
+    </message>
+</context>
+<context>
+    <name>design/ezflow/full/article</name>
+    <message>
+        <source>Comments</source>
+        <translation>Kommentarer</translation>
+    </message>
+    <message>
+        <source>New comment</source>
+        <translation>Ny kommentar</translation>
+    </message>
+</context>
+<context>
+    <name>design/ezflow/full/event</name>
+    <message>
+        <source>Calendar</source>
+        <translation>Kalender</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategori</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Från</translation>
+    </message>
+    <message>
+        <source>Past events</source>
+        <translation>Tidigare händelser</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Till</translation>
+    </message>
+</context>
+<context>
+    <name>design/ezflow/full/feedback_form</name>
+    <message>
+        <source>Send form</source>
+        <translation>Skicka formulär</translation>
     </message>
 </context>
 </TS>

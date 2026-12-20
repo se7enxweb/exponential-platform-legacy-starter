@@ -2,6 +2,7 @@
 /**
  * File containing the definition of the RestAuthorizedClient persistent object.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -15,7 +16,7 @@ $def->class = "ezpRestAuthorizedClient";
 $def->idProperty = new ezcPersistentObjectIdProperty;
 $def->idProperty->columnName = 'id';
 $def->idProperty->propertyName = 'id';
-$def->idProperty->generator = new ezcPersistentGeneratorDefinition( 'ezcPersistentSequenceGenerator', array( "sequence" => "ezprest_authorized_clients_s" ) );
+$def->idProperty->generator = new ezcPersistentGeneratorDefinition( 'expPersistentSerialGenerator' );
 
 $def->properties['rest_client_id'] = new ezcPersistentObjectProperty;
 $def->properties['rest_client_id']->columnName = 'rest_client_id';

@@ -1,7 +1,5 @@
 {def $node=fetch( content, node, hash( node_id, $node_id) )}
 <div class="border-box">
-<div class="border-tl"><div class="border-tr"><div class="border-tc"></div></div></div>
-<div class="border-ml"><div class="border-mr"><div class="border-mc float-break">
 
 <div class="notification-addtonotification">
 
@@ -25,12 +23,10 @@
 
 <div class="buttonblock">
 <form method="post" action={$redirect_url|ezurl}>
-    <input class="button" type="submit" name="OK" value="{'OK'|i18n('design/ezwebin/notification/addingresult')}" />
+    <input class="button" type="submit" name="OK" value="{'OK'|i18n('design/ezwebin/notification/addingresult')}">
 </form>
 </div>
 
 </div>
 
-</div></div></div>
-<div class="border-bl"><div class="border-br"><div class="border-bc"></div></div></div>
 </div>

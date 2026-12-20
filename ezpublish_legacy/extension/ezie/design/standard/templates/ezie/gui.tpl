@@ -1,7 +1,6 @@
 {*?template charset=utf-8?*}
 {* Require jQuery, using JS Core *}
 {ezscript_require( array( 'ezjsc::jquery',
-                        'jquery-migrate-1.1.1.min.js',
                         'ezjsc::jqueryio',
                         'ezjsc::jqueryUI',
                         'ezie.namespaces.js',
@@ -60,7 +59,7 @@
                        'ezie/vtip.css',
                        'ezie/jquery.Jcrop.css' ) )}
 
-<div id="ezieMainContainer">
+<div id="ezieMainContainer" data-confirm-quit="{'If you leave without saving, all your modifications will be definitely lost'|i18n( 'design/standard/ezie' )|wash}">
     <div class="ezieBox drawZone" id="ezieMainWindow">
         <div class="topBar">
             <div class="leftCorner"></div><div class="rightCorner"></div>
@@ -94,10 +93,10 @@
                             <div class="topMenu"><h2>{'Rotation'|i18n('design/standard/ezie')}</h2></div>
                             <div id="selectAngle">
                                 <p class="relative">
-                                    <a class="preset zero" href="javascript:void(0)">0°</a>
-                                    <a class="preset halfpi" href="javascript:void(0)">90°</a>
-                                    <a class="preset pi" href="javascript:void(0)">180°</a>
-                                    <a class="preset threehalfpi" href="javascript:void(0)">270°</a>
+                                    <a class="preset zero" href="#">0°</a>
+                                    <a class="preset halfpi" href="#">90°</a>
+                                    <a class="preset pi" href="#">180°</a>
+                                    <a class="preset threehalfpi" href="#">270°</a>
                                 </p>
                                 <p id="circularSlider">
                                     <input type="text" name="angle" value="0" />
@@ -105,7 +104,7 @@
                              </div>
 
                             <input type="hidden" name="color" value="FFFFFF" />
-                            <div id="colorSelector"><div style="background-color: #ffffff"></div></div>
+                            <div id="colorSelector"><div></div></div>
                             <button type="button">{'Ok'|i18n('design/standard/ezie')}</button>
                         </div>
 
@@ -229,7 +228,7 @@
                                 <li><a href="" id="ezie_flip_hor" title="{'Horizontal Flip'|i18n('design/standard/ezie')}">{'Horizontal Flip'|i18n('design/standard/ezie')}</a></li>
                                 <li><a href="" id="ezie_flip_ver" title="{'Vertical Flip'|i18n('design/standard/ezie')}">{'Vertical Flip'|i18n('design/standard/ezie')}</a></li>
                                 <li class="more"><a href="" id="ezie_rotation" title="{'Rotation'|i18n('design/standard/ezie')}">{'Rotation'|i18n('design/standard/ezie')}</a></li>
-                                <li class="more"><a href="" id="ezie_crop" title="Crop">{'Crop'|i18n('design/standard/ezie')}</a><span id="ezie_alternative_crop_text">{'Perform Crop'|i18n('design/standard/ezie')}</span></li>
+                                <li class="more"><a href="" id="ezie_crop" title="{'Crop'|i18n( 'design/standard/ezie' )}">{'Crop'|i18n('design/standard/ezie')}</a><span id="ezie_alternative_crop_text">{'Perform Crop'|i18n('design/standard/ezie')}</span></li>
                                 <li class="more"><a href="" id="ezie_watermark" title="{'Watermark'|i18n('design/standard/ezie')}">{'Watermark'|i18n('design/standard/ezie')}</a></li>
                             </ul>
                         </div>
@@ -280,6 +279,7 @@
     <div id="ezieConnectionError" class="ezieBox">
         <div>
             <p>{'The image is not loaded because of a server error.'|i18n( 'design/standard/ezie' )}</p>
+            <p class="ezieErrorDetail"></p>
         </div>
         <div>
             <input id="ezieConfirmMessage" type="button" class="button" value="{'Close'|i18n('design/standard/ezie')}" />

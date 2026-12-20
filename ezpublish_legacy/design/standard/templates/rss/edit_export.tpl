@@ -106,7 +106,7 @@
 
     {section name=Source loop=$rss_export.item_list}
 
-       <h2>Source {sum($Source:index, 1)}</h2>
+       <h2>{'Source %source'|i18n( 'design/standard/rss/edit',, hash( '%source', sum($Source:index, 1) ) )}</h2>
 
        <input type="hidden" name="Item_ID_{$Source:index}" value="{$Source:item.id}" />
        <label>{"Source path"|i18n("design/standard/rss/edit")}:</label><div class="labelbreak"></div>
@@ -140,6 +140,7 @@
 
          <label>{"Title"|i18n("design/standard/rss/edit")}:</label><div class="labelbreak"></div>
          <select name="Item_Class_Attribute_Title_{$Source:index}">
+         <option value="-object-name-"{if eq( $Source:item.title, '-object-name-' )} selected="selected"{/if}>[{"Object name"|i18n("design/standard/rss/edit")}]</option>
          {section name=ClassAttribute loop=$rss_export.item_list[$Source:index].class_attributes}
          <option value="{$:item.identifier}"
              {section name=ShowSelected show=eq($Source:item.title,$:item.identifier)}

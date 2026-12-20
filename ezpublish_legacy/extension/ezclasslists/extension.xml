@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<software>
+    <metadata>
+        <name>Lists by class (ezclasslists)</name>
+        <version>2.1.5</version>
+        <status>deprecated</status>
+        <replaced_by>-</replaced_by>
+        <copyright>Copyright (C) 1999 - 2011 Damien Pobel and 1998 - 2026 7x</copyright>
+        <license>GNU General Public License v2.0</license>
+        <info_url>https://github.com/se7enxweb/netgen-ezclasslists</info_url>
+    </metadata>
+</software>

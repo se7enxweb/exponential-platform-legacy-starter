@@ -33,7 +33,7 @@
     </message>
     <message>
         <source>New image file for upload</source>
-        <translation>Nouvelle image à télécharger</translation>
+        <translation>Nouvelle image à charger</translation>
     </message>
     <message>
         <source>Alternative image text</source>
@@ -61,6 +61,10 @@
     <message>
         <source>Close without saving</source>
         <translation>Quitter sans enregistrer</translation>
+    </message>
+    <message>
+        <source>If you leave without saving, all your modifications will be definitely lost</source>
+        <translation>Si vous quittez sans enregistrer, toutes vos modifications seront définitivement perdues</translation>
     </message>
     <message>
         <source>Thumbnail</source>

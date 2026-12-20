@@ -1,17 +1,11 @@
 <?php
 class XroweZBinaryfileExportHandler extends XrowBaseHandler
 {
-       function exportAttribute( &$attribute )
+       /** @param eZContentObjectAttribute $attribute */
+       function exportAttribute( &$attribute ): string
        {
-			$content = $attribute->content();
-		    			
-			if ($content)
-			{
-		    	$filePath = $content->filePath();
-		    	return $filePath;   	
-			}
-
-		    return;   	
+            $content = $attribute->content();
+            return $this->escape( $content instanceof eZBinaryFile ? $content->filePath() : '' );
        }
 }
 ?>

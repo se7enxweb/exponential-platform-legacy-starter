@@ -1,6 +1,6 @@
 <?php
 /**
- * hCaptcha extension for eZ Publish
+ * hCaptcha extension for Exponential
  * Written by 7x <info@se7enx.com>
  * Based on works by: Bruce Morrison <bruce@stuffandcontent.com>
  * Copyright (C) 2008. Bruce Morrison.  All rights reserved.
@@ -24,12 +24,14 @@ class hcaptchaInfo
     static function info()
     {
         return array(
-            'Name' => "hCaptcha extension for eZ Publish",
-            'Version' => "1.0",
+            'Name' => "hCaptcha extension for Exponential",
+            'Version' => "1.10",
+            'Official status' => "Supported",
             'Author' => "<a href='https://se7enx.com'>7x</a>",
             'Maintainer' => "<a href='https://se7enx.com'>7x</a>",
-            'Copyright' => "Copyright (C) 1999 - 2024 7x and 2008 - 2011 Bruce Morrison",
-            'License' => "GNU General Public License v2.0",
+            'Copyright' => "Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved. Copyright (C) 2008 - 2011 Bruce Morrison",
+            'License' => "GNU General Public License v2.0 (or any later version)",
+            'Info_url' => "https://github.com/se7enxweb/hcaptcha",
         );
     }
 }

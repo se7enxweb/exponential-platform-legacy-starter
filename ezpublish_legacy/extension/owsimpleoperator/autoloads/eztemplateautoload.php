@@ -1,6 +1,6 @@
 <?php
 
-$classOperatorIniSettings = eZINI::instance('owsimpleoperator.ini')->variable( 'ClassOperators', 'PermittedClassOperatorList' );
+$classOperatorIniSettings = (array)eZINI::instance('owsimpleoperator.ini')->variable( 'ClassOperators', 'PermittedClassOperatorList' );
 $eZTemplateOperatorArray = array(
     // This operator is added in owsimpleoperator.ini
      /*array(
@@ -12,14 +12,19 @@ $eZTemplateOperatorArray = array(
      array(
         'script' => 'extension/owsimpleoperator/autoloads/phpfunctionoperator.php',
         'class' => 'PHPFunctionOperator',
-        'operator_names' => eZINI::instance('owsimpleoperator.ini')->variable( 'PHPFunctions', 'PermittedFunctionList' )
+        'operator_names' => (array)eZINI::instance('owsimpleoperator.ini')->variable( 'PHPFunctions', 'PermittedFunctionList' )
         )
 );
 $classMethods = array();
 
 foreach( $classOperatorIniSettings as $settingEntryItems )
 {
-    $settingEntry = explode( ';', $settingEntryItems );
+    // "file;class;operator"; the empty PermittedClassOperatorList[] that clears the list in the settings is skipped
+    $settingEntry = explode( ';', (string)$settingEntryItems );
+    if ( count( $settingEntry ) < 3 )
+    {
+        continue;
+    }
     $classFileName = $settingEntry[0];
     $className = $settingEntry[1];
     $classMethod = $settingEntry[2];
@@ -37,5 +42,3 @@ foreach( $classMethods as $className => $classParameters )
       $classMethods = $classParameters['operator_names'];
       $eZTemplateOperatorArray[] = array( 'script' => $classFileName, 'class' => $className, 'operator_names' => $classMethods );
 }
-
-?>

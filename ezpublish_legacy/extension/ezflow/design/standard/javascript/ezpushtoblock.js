@@ -1,191 +1,193 @@
-eZPushToBlock = function() {
-    
-    var oPlacementStoreButton,
-        oPlacementRemoveButton,
-        oPlacementButton,
-        oFrontpageButton,
-        oZoneButton,
-        oBlockButton;
+/**
+ * Push to block page (Exponential; plain JavaScript, an ES module, needs ezflow_core.js and scheduledialog.js):
+ * choose a frontpage, then one of its zones, then one of the zone's blocks from menu buttons filled through the
+ * ezflow/get view, and collect the placements in #placement-list. The page carries its settings in
+ * data-ezflow-push (JSON: requesturl, nodename, imagepath, nodeid); no inline code.
+ */
+( function () {
+    'use strict';
+    if ( window.eZPushToBlock && window.eZPushToBlock.version === 2 ) return;
 
-    var ret = {};
+    /** Menu button: an <input type="button"> that opens a menu built from the options of a hidden <select>. */
+    function MenuButton( buttonId, selectId ) {
+        var self = this;
+        this.button = document.getElementById( buttonId );
+        this.select = document.getElementById( selectId );
+        this.label = this.button.value;
+        this.items = [];
+        this.selected = null;
+        this.listeners = [];
 
-    var clearMenuContent = function(b) {
-        var oMenu = b.getMenu();
-        oMenu.clearContent();
-        oMenu.render( b );
+        this.button.classList.add( 'ezflow-button', 'ezflow-menu-button' );
+        this.button.setAttribute( 'aria-haspopup', 'true' );
+        this.button.setAttribute( 'aria-expanded', 'false' );
+        this.select.hidden = true;
+
+        this.menu = document.createElement( 'div' );
+        this.menu.className = 'ezflow-menu';
+        this.menu.id = selectId + '-menu';
+        this.menu.setAttribute( 'role', 'menu' );
+        this.menu.innerHTML = '<div class="bd"><ul></ul></div>';
+        this.button.setAttribute( 'aria-controls', this.menu.id );
+        document.body.appendChild( this.menu );
+
+        Array.prototype.forEach.call( this.select.options, function ( o ) { self.items.push( { text: o.textContent, value: o.value } ); } );
+        this.renderItems();
+
+        this.button.addEventListener( 'click', function ( e ) {
+            e.preventDefault();
+            if ( self.menu.classList.contains( 'visible' ) ) self.hideMenu();
+            else self.showMenu();
+        } );
+        this.menu.addEventListener( 'click', function ( e ) {
+            var a = e.target.closest( 'a' );
+            if ( !a ) return;
+            e.preventDefault();
+            var item = self.items[ parseInt( a.getAttribute( 'data-index' ), 10 ) ];
+            self.hideMenu();
+            self.selected = item;
+            self.select.value = item.value;
+            self.listeners.forEach( function ( fn ) { fn.call( self, item ); } );
+            self.button.focus();
+        } );
+        this.menu.addEventListener( 'keydown', function ( e ) {
+            var links = Array.prototype.slice.call( self.menu.querySelectorAll( 'a' ) ), i = links.indexOf( document.activeElement );
+            if ( e.key === 'Escape' ) { self.hideMenu(); self.button.focus(); }
+            else if ( e.key === 'ArrowDown' && links.length ) { e.preventDefault(); links[ ( i + 1 ) % links.length ].focus(); }
+            else if ( e.key === 'ArrowUp' && links.length ) { e.preventDefault(); links[ ( i - 1 + links.length ) % links.length ].focus(); }
+        } );
+        document.addEventListener( 'pointerdown', function ( e ) {
+            if ( e.target !== self.button && !self.menu.contains( e.target ) ) self.hideMenu();
+        } );
     }
+    MenuButton.prototype.renderItems = function () {
+        var ul = this.menu.querySelector( 'ul' );
+        ul.replaceChildren();
+        this.items.forEach( function ( item, i ) {
+            var li = document.createElement( 'li' ), a = document.createElement( 'a' );
+            li.className = 'ezflow-menuitem';
+            li.setAttribute( 'role', 'presentation' );
+            a.href = '#';
+            a.className = 'ezflow-menuitem-text';
+            a.setAttribute( 'role', 'menuitem' );
+            a.setAttribute( 'data-index', i );
+            a.textContent = item.text;
+            li.appendChild( a );
+            ul.appendChild( li );
+        } );
+    };
+    MenuButton.prototype.showMenu = function () {
+        var o = window.eZFlow.offset( this.button );
+        this.menu.style.left = o.left + 'px';
+        this.menu.style.top = ( o.top + this.button.offsetHeight ) + 'px';
+        this.menu.classList.add( 'visible' );
+        this.button.setAttribute( 'aria-expanded', 'true' );
+        var first = this.menu.querySelector( 'a' );
+        if ( first ) first.focus();
+    };
+    MenuButton.prototype.hideMenu = function () {
+        this.menu.classList.remove( 'visible' );
+        this.button.setAttribute( 'aria-expanded', 'false' );
+    };
+    MenuButton.prototype.onSelect = function ( fn ) { this.listeners.push( fn ); };
+    MenuButton.prototype.clear = function () {
+        this.items = [];
+        this.selected = null;
+        this.select.replaceChildren();
+        this.renderItems();
+    };
+    MenuButton.prototype.addItem = function ( text, value ) {
+        this.items.push( { text: text, value: value } );
+        var o = document.createElement( 'option' );
+        o.value = value;
+        o.textContent = text;
+        this.select.appendChild( o );
+    };
+    MenuButton.prototype.setLabel = function ( text ) { this.button.value = text; };
+    MenuButton.prototype.resetLabel = function () { this.button.value = this.label; };
+    window.eZFlowMenuButton = MenuButton;
 
-    var handleRequest = function(p, b) {
-        var handleSuccess = function(o) {
-            if(o.responseText !== undefined) {
-                var aResponse = YAHOO.lang.JSON.parse( o.responseText );
-                var oMenu  = b.getMenu();
-                clearMenuContent( b );
+    var oFrontpageButton, oZoneButton, oBlockButton;
+    var ret = { version: 2, cfg: {} };
 
-                for(var i = 0; i < aResponse.length; i++) {
-                    var oResItem = aResponse[i];
-                    oMenu.addItem( {text: oResItem.name, value: oResItem.id} );
-                }
+    var handleRequest = function ( data, b ) {
+        window.eZFlow.io.post( ret.cfg.requesturl, data ).then( function ( responseText ) {
+            var aResponse = JSON.parse( responseText );
+            b.clear();
+            aResponse.forEach( function ( item ) { b.addItem( item.name, item.id ); } );
+            b.renderItems();
+        } ).catch( function () { /* the menu stays as it was */ } );
+    };
+    var handleFButtonClick = function ( item ) {
+        oZoneButton.resetLabel();
+        oBlockButton.resetLabel();
+        oBlockButton.clear();
+        if ( !item ) return;
+        handleRequest( { content: 'frontpage', frontpage_node_id: item.value }, oZoneButton );
+        oFrontpageButton.setLabel( item.text );
+    };
+    var handleZButtonClick = function ( item ) {
+        if ( !item ) return;
+        oZoneButton.setLabel( item.text );
+        handleRequest( { content: 'zone', frontpage_node_id: oFrontpageButton.selected.value, zone: item.value, node_id: ret.cfg.nodeid }, oBlockButton );
+    };
+    var handleBButtonClick = function ( item ) { if ( item ) oBlockButton.setLabel( item.text ); };
 
-                oMenu.render( b );
-            }
-        }
+    var handlePButtonClick = function () {
+        if ( !oFrontpageButton.selected || !oZoneButton.selected || !oBlockButton.selected ) return;
+        var list = document.getElementById( 'placement-list' );
+        var tBody = list.tBodies && list.tBodies[0] ? list.tBodies[0] : list.firstElementChild;
+        var f = oFrontpageButton.selected, z = oZoneButton.selected, b = oBlockButton.selected;
+        var id = 'id-' + f.value + '-' + z.value + '-' + b.value;
+        if ( document.getElementById( id ) ) return;
 
-        var callback =
-        {
-          success: handleSuccess
-        };
+        var tr = document.createElement( 'tr' ), tdInput = document.createElement( 'td' ), input = document.createElement( 'input' ),
+            tdPlacement = document.createElement( 'td' ), img = document.createElement( 'img' ), span = document.createElement( 'span' ),
+            ts = document.createElement( 'input' );
+        tr.id = id;
+        input.type = 'checkbox';
+        input.name = 'Remove';
+        input.setAttribute( 'aria-label', f.text + ' / ' + z.text + ' / ' + b.text );
+        tdInput.appendChild( input );
+        tdPlacement.appendChild( document.createTextNode( f.text + ' / ' + z.text + ' / ' + b.text ) );
+        img.className = 'schedule-handler';
+        img.alt = ret.cfg.nodename;
+        img.title = ret.cfg.nodename;
+        img.src = ret.cfg.imagepath;
+        img.tabIndex = 0;
+        img.setAttribute( 'role', 'button' );
+        span.className = 'ts-publication';
+        ts.type = 'hidden';
+        ts.value = Math.round( Date.now() / 1000 );
+        ts.name = 'PlacementTSArray[' + f.value + '][' + z.value + '][' + b.value + ']';
+        tdPlacement.append( span, ts, img );
+        tr.append( tdInput, tdPlacement );
+        tBody.appendChild( tr );
+        window.eZFlow.ScheduleDialog.init();
+    };
+    var handlePRButtonClick = function () {
+        document.querySelectorAll( '#placement-list input[type="checkbox"]:checked' ).forEach( function ( c ) { c.closest( 'tr' ).remove(); } );
+    };
 
-        var _tokenNode = document.getElementById('ezxform_token_js');
- 	    if ( _tokenNode ) {
-            if ( p ) {
-                p = p + '&';
-            }
-            p = p + 'ezxform_token=' + _tokenNode.getAttribute('title');
-        }
+    ret.init = function () {
+        var store = document.getElementById( 'placement-store-button' ), remove = document.getElementById( 'placement-remove-button' ),
+            place = document.getElementById( 'placement-button' );
+        if ( store ) store.classList.add( 'ezflow-button' );
+        if ( remove ) { remove.classList.add( 'ezflow-button' ); remove.addEventListener( 'click', handlePRButtonClick ); }
+        if ( place ) { place.classList.add( 'ezflow-button' ); place.addEventListener( 'click', handlePButtonClick ); }
+        oFrontpageButton = new MenuButton( 'select-frontpage-button', 'select-frontpage-list' );
+        oFrontpageButton.onSelect( handleFButtonClick );
+        oZoneButton = new MenuButton( 'select-zone-button', 'select-zone-list' );
+        oZoneButton.onSelect( handleZButtonClick );
+        oBlockButton = new MenuButton( 'select-block-button', 'select-block-list' );
+        oBlockButton.onSelect( handleBButtonClick );
+    };
+    window.eZPushToBlock = ret;
 
-        var request = YAHOO.util.Connect.asyncRequest('POST', ret.cfg.requesturl, callback, p);
-    }
-
-    var handleFButtonClick = function (p_sType, p_aArgs) {
-        var oEvent = p_aArgs[0],
-            oMenuItem = p_aArgs[1];
-
-        oZoneButton.set( "label", "Select zone" );
-        oBlockButton.set( "label", "Select block" );
-        clearMenuContent( oBlockButton );
-
-        if (oMenuItem) {
-            var sPostData = "content=frontpage&frontpage_node_id=" + oMenuItem.value;
-
-            handleRequest( sPostData, oZoneButton );
-
-            oFrontpageButton.set( "label", oMenuItem.cfg.getProperty("text") );
-        }
-    }
-
-    var handleZButtonClick = function (p_sType, p_aArgs) {
-        var oEvent = p_aArgs[0],
-            oMenuItem = p_aArgs[1];
-
-        if (oMenuItem) {
-            oZoneButton.set( "label", oMenuItem.cfg.getProperty("text") );
-            var nodeID = oFrontpageButton.get("selectedMenuItem").value;
-            var sPostData = "content=zone&frontpage_node_id=" + nodeID + "&zone=" + oMenuItem.value + "&node_id=" + ret.cfg.nodeid;
-
-            handleRequest( sPostData, oBlockButton );
-
-            oZoneButton.set( "label", oMenuItem.cfg.getProperty("text") );
-        }
-    }
-
-    var handleBButtonClick = function (p_sType, p_aArgs) {
-        var oEvent = p_aArgs[0],
-            oMenuItem = p_aArgs[1];
-
-        if (oMenuItem) {
-            oBlockButton.set( "label", oMenuItem.cfg.getProperty("text") );
-        }
-    }
-
-    var handlePButtonClick = function(e) {
-        var oPlacementList = YAHOO.util.Dom.get("placement-list");
-        var tBody = YAHOO.util.Dom.getFirstChild(oPlacementList);
-
-        var sFrontpageText = oFrontpageButton.get("selectedMenuItem").cfg.getProperty("text");
-        var sZoneText = oZoneButton.get("selectedMenuItem").cfg.getProperty("text");
-        var sBlockText = oBlockButton.get("selectedMenuItem").cfg.getProperty("text");
-
-        var sID = "id-" + oFrontpageButton.get("selectedMenuItem").value + "-" + oZoneButton.get("selectedMenuItem").value + "-" + oBlockButton.get("selectedMenuItem").value;
-
-        var oCurrTr = YAHOO.util.Dom.get( sID );
-
-        if (oCurrTr === null) {
-            var oTr = document.createElement("tr");
-            oTr.id = sID;
-
-            var oTdInput = document.createElement("td");
-            var oInput = document.createElement("input");
-            oInput.type = "checkbox";
-            oInput.name = "Remove"; // TODO: add the correct name
-
-            oTdInput.appendChild( oInput );
-
-            var oTdPlacement = document.createElement("td");
-            oTdPlacement.appendChild( document.createTextNode( sFrontpageText + " / " + sZoneText + " / " + sBlockText  ) );
-
-            var oImg = document.createElement("img");
-            oImg.className = "schedule-handler";
-            oImg.alt = ret.cfg.nodename;
-            oImg.title = ret.cfg.nodename;
-            oImg.src = ret.cfg.imagepath;
-
-            var oSpan = document.createElement("span");
-            oSpan.className = "ts-publication";
-
-            var oTSInput = document.createElement("input");
-            oTSInput.type = "hidden";
-            oTSInput.value = Math.round( new Date().getTime() / 1000 );
-            oTSInput.name = "PlacementTSArray[" + oFrontpageButton.get("selectedMenuItem").value + "][" + oZoneButton.get("selectedMenuItem").value + "][" + oBlockButton.get("selectedMenuItem").value + "]";
-
-            oTdPlacement.appendChild(oSpan);
-            oTdPlacement.appendChild(oTSInput);
-            oTdPlacement.appendChild(oImg);
-
-            oTr.appendChild( oTdInput );
-            oTr.appendChild( oTdPlacement );
-
-            tBody.appendChild( oTr );
-
-            YAHOO.ez.sheduleDialog.init();
-        }        
-    }
-
-    var handlePRButtonClick = function(e) {
-        var oPlacementList = YAHOO.util.Dom.get("placement-list");
-        var tBody = YAHOO.util.Dom.getFirstChild(oPlacementList);
-
-        var aInput = YAHOO.util.Dom.getElementsBy( function(e) {
-            if ( e.type === "checkbox" && e.checked ) {
-                return true;
-            }
-        }, "input", oPlacementList );
-
-        for( var i = 0; i < aInput.length; i++ ) {
-            var oInput = aInput[i];
-
-            var oTr = YAHOO.util.Dom.getAncestorByTagName(oInput, "tr");
-            tBody.removeChild( oTr );
-        }
-    }
-
-    ret.cfg = {};
-    
-    ret.init = function() {
-        oPlacementStoreButton = new YAHOO.widget.Button("placement-store-button");
-
-        oPlacementRemoveButton = new YAHOO.widget.Button("placement-remove-button");
-        oPlacementRemoveButton.on("click", handlePRButtonClick);
-        
-        oPlacementButton = new YAHOO.widget.Button("placement-button");
-        oPlacementButton.on("click", handlePButtonClick);
-
-        oFrontpageButton = new YAHOO.widget.Button("select-frontpage-button", { 
-                                                type: "menu", 
-                                                menu: "select-frontpage-list" });
-        oFrontpageButton.getMenu().subscribe("click", handleFButtonClick);
-
-        oZoneButton = new YAHOO.widget.Button("select-zone-button", { 
-                                                type: "menu", 
-                                                menu: "select-zone-list" });
-        oZoneButton.getMenu().subscribe("click", handleZButtonClick);
-        
-        oBlockButton = new YAHOO.widget.Button("select-block-button", { 
-                                                type: "menu", 
-                                                menu: "select-block-list" });
-        oBlockButton.getMenu().subscribe("click", handleBButtonClick);
-    }
-    
-    return ret;
-    
-}();
+    window.eZFlow.ready( function () {
+        var form = document.querySelector( '[data-ezflow-push]' );
+        if ( !form ) return;
+        try { ret.cfg = JSON.parse( form.getAttribute( 'data-ezflow-push' ) ); } catch ( e ) { return; }
+        ret.init();
+    } );
+}() );

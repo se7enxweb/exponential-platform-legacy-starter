@@ -2,42 +2,10 @@
 /**
  * File containing the pixelate tool handler
  *
- * @copyright Copyright (C) eZ Systems AS.
- * @license For full copyright and license information view LICENSE file distributed with this source code.
- * @version //autogentag//
- * @package ezie
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
+ * @package kernel
  */
-$prepare_action = new eZIEImagePreAction();
 
-$http = eZHTTPTool::instance();
-
-$region = null;
-if ( $prepare_action->hasRegion() )
-{
-    $region = $prepare_action->getRegion();
-}
-
-// retrieve image dimensions
-$analyzer = new eZIEImageAnalyzer( $prepare_action->getImagePath() );
-
-$imageconverter = new eZIEezcImageConverter(
-    eZIEImageToolPixelate::filter(
-        $analyzer->data->width,
-        $analyzer->data->height,
-        $region
-    )
-);
-
-$imageconverter->perform(
-    $prepare_action->getImagePath(),
-    $prepare_action->getNewImagePath()
-);
-
-eZIEImageToolResize::doThumb(
-    $prepare_action->getNewImagePath(),
-    $prepare_action->getNewThumbnailPath()
-);
-
-echo (string)$prepare_action;
-eZExecution::cleanExit();
-?>
+// The code is in extension/ezie/classes/runnable/views/ezie/tool_pixelate.php (#207); this file is the entry point.
+return \Exponential\View\Extension\Ezie\Ezie\ToolPixelate::main( __FILE__, get_defined_vars() );

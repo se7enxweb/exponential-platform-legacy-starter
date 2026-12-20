@@ -1,6 +1,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ Image Editor extension for eZ Publish
 // SOFTWARE RELEASE: 0.1 (preview only)
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -51,9 +52,10 @@ ezie.gui.opts_window = function() {
         $.each(ezie.gui.config.bindings.opts_items_buttons, function() {
             var config = this;
             var item = $(config.selector);
-            item.click(function() {
+            item.on('click', function() {
                 if (!ezie.gui.eziegui.getInstance().isFrozen()) {
-                    config.click(this);
+                    // a handler that returns true lets the default action happen (radio buttons)
+                    return config.click(this) === true;
                 }
                 return false;
             });
@@ -64,7 +66,7 @@ ezie.gui.opts_window = function() {
         setBindsForSliders();
         setBindsForButtons();
 
-        $('#optsSelect input[type="text"]').keyup(function(e) {
+        $('#optsSelect input[type="text"]').on('keyup', function(e) {
             ezie.gui.config.bind.tool_select_method( e );
             return true;
         });
@@ -86,10 +88,10 @@ ezie.gui.opts_window = function() {
     }
 
     var freeze = function() {
-        $("button").freeze();
+        $("#ezieMainContainer button").freeze();
     }
     var unfreeze = function() {
-        $("button").unfreeze();
+        $("#ezieMainContainer button").unfreeze();
     }
 
     var hide = function () {

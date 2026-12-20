@@ -13,7 +13,7 @@ class hideUntilDateType extends eZWorkflowEventType
     function __construct()
     {
         include_once( 'kernel/common/i18n.php' );
-        $this->eZWorkflowEventType( hideUntilDateType::WORKFLOW_TYPE_STRING, ezpI18n::tr( 'kernel/workflow/event', "Hide until date" ) );
+        $this->eZWorkflowEventType( hideUntilDateType::WORKFLOW_TYPE_STRING, ezi18n( 'kernel/workflow/event', "Hide until date" ) );
         $this->setTriggerTypes( array( 'content' => array( 'publish' => array( 'after' ) ) ) );
     }
 
@@ -67,13 +67,9 @@ class hideUntilDateType extends eZWorkflowEventType
                             if( !$node->attribute( 'is_hidden' ) )
                             {
                                 eZContentObjectTreeNode::hideSubTree( $node );
+                                eZSearch::updateNodeVisibility( $node->attribute( 'node_id' ), 'hide' );
                             }
                         }
-
-                        eZContentCacheManager::clearContentCache( $parameters['object_id'] );
-                        eZContentCacheManager::clearObjectViewCache( $parameters['object_id'] );
-                        eZContentOperationCollection::registerSearchObject( $parameters['object_id'] );
-
                         return eZWorkflowType::STATUS_DEFERRED_TO_CRON_REPEAT;
                     }
                     // The publish date is in the past, so unhide the object and publish it
@@ -88,9 +84,9 @@ class hideUntilDateType extends eZWorkflowEventType
                         foreach( $nodes as $node )
                         {
                             eZContentObjectTreeNode::unhideSubTree( $node );
+                            eZSearch::updateNodeVisibility( $node->attribute( 'node_id' ), 'show' );
                             eZContentCacheManager::clearContentCache( $parameters['object_id'] );
                             eZContentCacheManager::clearObjectViewCache( $parameters['object_id'] );
-                            eZContentOperationCollection::registerSearchObject( $parameters['object_id'] );
                         }
                         return eZWorkflowType::STATUS_ACCEPTED;
                     }

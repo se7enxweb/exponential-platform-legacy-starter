@@ -1,6 +1,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ Image Editor extension for eZ Publish
 // SOFTWARE RELEASE: 0.1 (preview only)
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -43,11 +44,6 @@ ezie.gui.config.bindings.tools_window = [
         'shortcut':     'z'
     },
     {
-        'selector':     '#ezie_img',
-        'click':        ezie.gui.config.bind.tool_img,
-        'shortcut':     'i'
-    },
-    {
         'selector':     '#ezie_watermark',
         'click':        ezie.gui.config.bind.tool_watermark,
         'shortcut':     'w'
@@ -76,11 +72,6 @@ ezie.gui.config.bindings.tools_window = [
         'selector':      '#ezie_rotation',
         'click':         ezie.gui.config.bind.tool_rotation_show,
         'shortcut':      'n'
-    },
-    {
-        'selector':      '#ezie_levels',
-        'click':         ezie.gui.config.bind.tool_levels_show,
-        'shortcut':      '1'
     },
     {
         'selector':     '#ezie_pixelate',

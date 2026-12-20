@@ -63,6 +63,10 @@
         <translation>Beenden ohne Speichern</translation>
     </message>
     <message>
+        <source>If you leave without saving, all your modifications will be definitely lost</source>
+        <translation>Wenn Sie ohne Speichern beenden, gehen alle Ihre Änderungen endgültig verloren</translation>
+    </message>
+    <message>
         <source>Quit</source>
         <translation>Beenden</translation>
     </message>
@@ -184,11 +188,11 @@
     </message>
     <message>
         <source>The image is not loaded because of a server error.</source>
-        <translation type="unfinished"></translation>
+        <translation>Das Bild wurde wegen eines Serverfehlers nicht geladen.</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished"></translation>
+        <translation>Schließen</translation>
     </message>
 </context>
 </TS>

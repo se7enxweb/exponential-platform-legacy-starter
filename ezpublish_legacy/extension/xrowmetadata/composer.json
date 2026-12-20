@@ -1,18 +1,37 @@
 {
-    "name": "netgen/xrowmetadata",
-    "description": "This extension adds a data type which allows setting custom meta data in page head, per content object.",
-    "type": "ezpublish-legacy-extension",
-    "license": "GPL-2.0-only",
+    "name": "se7enxweb/xrowmetadata",
+    "description": "Add SEO Meta Data to content objects also provides sitemap capabilities to Exponential",
+    "type": "exponential-extension",
+    "license": "GPL-2.0-or-later",
     "authors": [
         {
-            "name": "xrow GmbH",
-            "homepage": "http://www.xrow.de"
+            "name": "7x",
+            "homepage": "https://se7enx.com",
+            "email": "info@se7enx.com",
+            "role": "Developer"
+        },
+        {
+            "name": "Brookins Consulting",
+            "homepage": "https://brookinsconsulting.com",
+            "email": "info@brookinsconsulting.com",
+            "role": "Developer"
+        },
+        {
+            "name": "Xrow GmbH",
+            "homepage": "https://www.xrow.de",
+            "email": "service@xrow.de",
+            "role": "Author"
         }
     ],
     "require": {
-        "ezsystems/ezpublish-legacy-installer": "^2.0.4"
+        "se7enxweb/exponential-legacy-installer": "^2.2.6"
+    },
+    "replace": {
+        "netgen/xrowmetadata": "3.0.2"
     },
     "extra": {
+        "exponential": { "status": "supported" },
+        "exponential-extension-name": "xrowmetadata",
         "ezpublish-legacy-extension-name": "xrowmetadata"
     }
 }

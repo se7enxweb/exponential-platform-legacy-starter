@@ -45,7 +45,7 @@
       var to;
       return function(){
         to && clearTimeout(to);
-        to = setTimeout($.proxy.apply($, [fn, context].concat(Array.prototype.slice.apply(arguments))), delay);
+        to = setTimeout(Function.prototype.bind.apply(fn, [context].concat(Array.prototype.slice.apply(arguments))), delay);
       };
     },
 
@@ -62,7 +62,7 @@
 
     is_key: function(e, keys){
       var self = this;
-      !$.isArray(keys) && (keys = [keys]);
+      !Array.isArray(keys) && (keys = [keys]);
       keys = $.map(keys, function(name){ return self.key[name]; });
       return $.inArray(e.which, keys) > -1;
     }
@@ -197,6 +197,84 @@
 
 
 
+  // Templates =========================================================
+  // The templates are rendered without eval() or new Function(), so the tags field works under a Content Security
+  // Policy without 'unsafe-eval'. A template is HTML with <%= expression %> tags, where the expression is
+  // - a dotted path into the data: <%= tag.name %>, <%= tr.addNew %> (null and undefined print nothing), or
+  // - a comparison choosing one of two strings: <%= tag.main_tag_id !== "0" ? " itemSynonym" : "" %>
+  //   (===, !==, == or != against a quoted string, a number, null, true or false).
+  // Anything else (other expressions, <% code %> blocks) prints nothing and is reported on the console.
+  var TPL_PATH = '([A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*)';
+  var TPL_STRING = '(?:"([^"]*)"|\'([^\']*)\')';
+  var TPL_PATH_RE = new RegExp('^' + TPL_PATH + '$');
+  var TPL_CHOICE_RE = new RegExp('^' + TPL_PATH + '\\s*(===|!==|==|!=)\\s*("[^"]*"|\'[^\']*\'|-?\\d+(?:\\.\\d+)?|null|true|false)' +
+                                 '\\s*\\?\\s*' + TPL_STRING + '\\s*:\\s*' + TPL_STRING + '$');
+
+  var tplLookup = function(data, path){
+    var value = data, keys = path.split('.');
+    for (var i = 0; i < keys.length; i++) {
+      if (value === null || value === undefined) { return undefined; }
+      value = value[keys[i]];
+    }
+    return value;
+  };
+
+  var tplLiteral = function(match){
+    if (match.charAt(0) === '"' || match.charAt(0) === '\'') { return match.slice(1, -1); }
+    if (match === 'null') { return null; }
+    if (match === 'true' || match === 'false') { return match === 'true'; }
+    return parseFloat(match);
+  };
+
+  var tplWarn = function(message){
+    if (window.console && window.console.warn) { window.console.warn('eZ Tags: ' + message); }
+  };
+
+  var tplCompileExpression = function(expression){
+    var m = TPL_PATH_RE.exec(expression);
+    if (m) {
+      var key = m[1];
+      return function(data){ return tplLookup(data, key); };
+    }
+    m = TPL_CHOICE_RE.exec(expression);
+    if (m) {
+      var path = m[1], operator = m[2], literal = tplLiteral(m[3]),
+          whenTrue = m[4] !== undefined ? m[4] : m[5],
+          whenFalse = m[6] !== undefined ? m[6] : m[7];
+      return function(data){
+        var value = tplLookup(data, path),
+            same = operator.length === 3 ? value === literal : value == literal; /*jshint ignore:line*/
+        return (operator.charAt(0) === '!' ? !same : same) ? whenTrue : whenFalse;
+      };
+    }
+    tplWarn('unsupported template expression: ' + expression);
+    return function(){ return undefined; };
+  };
+
+  var tplCompile = function(str){
+    var parts = [], re = /<%(=?)([\s\S]*?)%>/g, last = 0, m;
+    str = str.replace(/[\r\t\n]/g, ' ');
+    while ((m = re.exec(str)) !== null) {
+      parts.push(str.slice(last, m.index));
+      if (m[1] === '=') {
+        parts.push(tplCompileExpression(m[2].trim()));
+      } else {
+        tplWarn('template code blocks are not supported: <%' + m[2] + '%>');
+      }
+      last = re.lastIndex;
+    }
+    parts.push(str.slice(last));
+    return function(data){
+      var out = '', value;
+      for (var i = 0; i < parts.length; i++) {
+        if (typeof parts[i] === 'string') { out += parts[i]; continue; }
+        value = parts[i](data || {});
+        out += value === null || value === undefined ? '' : String(value);
+      }
+      return out;
+    };
+  };
+
   // TagSuggest ========================================================
   var Base = function(el, opts) {
     opts || (opts = {});
@@ -257,7 +335,9 @@
       noExistingTranslations: 'NOEXISTINGTRANSLATIONS',
       addTranslation: 'ADDTRANSLATION',
       cancel: 'CANCEL',
-      ok: 'OK'
+      ok: 'OK',
+      findTag: 'FINDTAG',
+      chooseTag: 'CHOOSETAG'
     },
 
     templates: {
@@ -279,21 +359,21 @@
                       '<ul class="float-break clearfix js-tags-suggested">',
                   '</div>',
                   '<div class="tagssuggestfieldwrap">',
-                      '<input class="tagssuggestfield tags-input-field" type="text" size="70" value="" autocomplete="off" />',
+                      '<input class="tagssuggestfield tags-input-field" type="text" size="70" value="" autocomplete="off" aria-label="<%=tr.findTag%>" />',
                       '<div class="tagssuggestresults jsonSuggestResults"><div class="results-wrap" /></div>',
                   '</div>',
                   '<input type="button" value="<%=tr.addNew%>" class="button-add-tag button-disabled" disabled="disabled" />',
               '</div>',
           '</div>'
       ],
-      suggestedItem: ['<li class="js-suggested-item" data-cid="<%= tag.cid %>" title="<%=tr.clickAddThisTag%>"><img src="<%=tag.flagSrc %>"/><%=tag.name%></li>'],
-      selectedItem: ['<li data-cid="<%= tag.cid %>"><img src="<%=tag.flagSrc %>" /><%=tag.name%><a href="#" class="js-tags-remove" title="<%=tr.removeTag%>">&times;</a></li>'],
-      autocompleteItem: ['<div data-cid="<%= tag.cid %>" class="js-autocomplete-item resultItem<%= tag.main_tag_id !== "0" ? " itemSynonym" : "" %>"><a href="#"><img src="<%=tag.flagSrc %>"/><%=tag.name%><span><%= tag.parent_name %></span></a></div>'],
+      suggestedItem: ['<li class="js-suggested-item" data-cid="<%= tag.cid %>" title="<%=tr.clickAddThisTag%>"><img src="<%=tag.flagSrc %>" alt="" /><%=tag.name%></li>'],
+      selectedItem: ['<li data-cid="<%= tag.cid %>"><img src="<%=tag.flagSrc %>" alt="" /><%=tag.name%><a href="#" class="js-tags-remove" title="<%=tr.removeTag%>">&times;</a></li>'],
+      autocompleteItem: ['<div data-cid="<%= tag.cid %>" class="js-autocomplete-item resultItem<%= tag.main_tag_id !== "0" ? " itemSynonym" : "" %>"><a href="#"><img src="<%=tag.flagSrc %>" alt="" /><%=tag.name%><span><%= tag.parent_name %></span></a></div>'],
     }
   };
 
   Base.prototype.tpl = function(str, data){
-    var fn = this.tplCache[str] || ( this.tplCache[str] = new Function("obj", "var p=[];with(obj){p.push('" + str.replace(/[\r\t\n]/g, " ").split("<%").join("\t").replace(/((^|%>)[^\t]*)'/g, "$1\r").replace(/\t=(.*?)%>/g, "',$1,'").split("\t").join("');").split("%>").join("p.push('").split("\r").join("\\'") + "');}return p.join('');") ); /*jshint ignore:line*/
+    var fn = this.tplCache[str] || ( this.tplCache[str] = tplCompile(str) );
     return data ? fn(data) : fn;
   };
 
@@ -355,9 +435,9 @@
          subtree_limit: this.opts.subtreeLimit,
          hide_root_tag: this.hideRootTag,
          locale: this.opts.locale
-       }, $.proxy(this.after_fetch_suggestions, this));
+       }, this.after_fetch_suggestions.bind(this));
 
-    //$.get('suggest.json', $.proxy(this.after_fetch_suggestions, this));
+    //$.get('suggest.json', this.after_fetch_suggestions.bind(this));
   };
 
   /**
@@ -382,10 +462,10 @@
       subtree_limit: this.opts.subtreeLimit,
       hide_root_tag: this.opts.hideRootTag,
       locale: this.opts.locale
-    }, $.proxy(this.after_fetch_autocomplete, this));
+    }, this.after_fetch_autocomplete.bind(this));
 
 
-    //$.get('autocomplete.json', $.proxy(this.after_fetch_autocomplete, this));
+    //$.get('autocomplete.json', this.after_fetch_autocomplete.bind(this));
   };
 
   /**
@@ -512,7 +592,7 @@
   };
 
   Base.prototype.disable_add_button = function() {
-    this.$add_button.addClass('button-disabled').removeClass('button').attr('disabled', true);
+    this.$add_button.addClass('button-disabled').removeClass('button').prop('disabled', true);
   };
 
   Base.prototype.input_focus = function(e) {
@@ -523,16 +603,16 @@
    * Map events on event listeners.
    */
   Base.prototype.setup_events = function() {
-    this.$add_button.on('click', $.proxy(this.handler_add_buton, this));
-    this.$el.on('click', '.js-tags-remove', $.proxy(this.handler_remove_buton, this));
-    this.$el.on('click', '.js-suggested-item', $.proxy(this.handler_suggested_tag, this));
-    this.$el.on('click', '.js-autocomplete-item', $.proxy(this.handler_autocomplete_tag, this));
-    this.$input.on('keyup', $.proxy(this.enable_or_disable_add_button, this));
+    this.$add_button.on('click', this.handler_add_buton.bind(this));
+    this.$el.on('click', '.js-tags-remove', this.handler_remove_buton.bind(this));
+    this.$el.on('click', '.js-suggested-item', this.handler_suggested_tag.bind(this));
+    this.$el.on('click', '.js-autocomplete-item', this.handler_autocomplete_tag.bind(this));
+    this.$input.on('keyup', this.enable_or_disable_add_button.bind(this));
     this.$input.on('keyup', EzTags.debouncer(this.fetch_autocomplete, this.opts.suggestTimeout, this));
-    this.$input.on('keydown', $.proxy(this.navigate_autocomplete_dropdown, this));
-    this.$input.on('focus', $.proxy(this.input_focus, this));
-    this.$autocomplete_tags.on('keydown', $.proxy(this.navigate_autocomplete_dropdown, this));
-    this.on('add:after', $.proxy(this.close_autocomplete, this) );
+    this.$input.on('keydown', this.navigate_autocomplete_dropdown.bind(this));
+    this.$input.on('focus', this.input_focus.bind(this));
+    this.$autocomplete_tags.on('keydown', this.navigate_autocomplete_dropdown.bind(this));
+    this.on('add:after', this.close_autocomplete.bind(this) );
 
     this.setup_tree_picker_events();
     this.opts.sortable && this.setup_sortable();
@@ -733,7 +813,7 @@
    * Check if maximum tags limit is reached and disable/enable input field accordingly.
    */
   Base.prototype.max_tags_handler = function() {
-    this.$input.attr('disabled', this.max_tags_limit_reached());
+    this.$input.prop('disabled', this.max_tags_limit_reached());
   };
 
   /**
@@ -878,7 +958,7 @@
    * @return {array}      Values from hidden input or empty array if there was none.
    */
   Base.prototype.parse_hidden_input = function(name) {
-    var val = $.trim(this.$hidden_inputs[name].val());
+    var raw = this.$hidden_inputs[name].val(), val = (raw == null ? '' : String(raw)).trim();
     return val ? val.split('|#') : [];
   };
 
@@ -897,7 +977,8 @@
 
 
   Base.prototype.get_tag_name_from_input = function() {
-    return $.trim(this.$input.val());
+    var raw = this.$input.val();
+    return (raw == null ? '' : String(raw)).trim();
   };
 
   Base.prototype.clear_input = function() {
@@ -1061,6 +1142,9 @@
 
   //Auto initialize
   $(function(){
+    // eztags.js, the plain JavaScript version admin4 loads (eztags/edit_scripts.tpl), sets the fields up itself; on a
+    // page that loads both, the plain version runs them
+    if (window.EzTags && window.EzTags.plain) { return; }
     $('[data-eztags]').EzTags();
     EzTags.AdminClassInterface();
   });

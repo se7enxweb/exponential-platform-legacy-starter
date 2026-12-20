@@ -1,6 +1,6 @@
 <?php
 //
-// Swark - extension for eZ Publish
+// Swark - extension for Exponential
 // Author: Jan Kudlicka <jk@seeds.no>
 // Copyright (C) 2008 Seeds Consulting AS, http://www.seeds.no/
 //
@@ -21,14 +21,16 @@
 
 class SwarkInfo
 {
-    function info()
+    static function info()
     {
         return array(
-            'Name' => 'Swark for eZ Publish 5.x',
-            'Version' => '1.0.2',
-            'Copyright' => 'Copyright (C) 2008 <a href="http://www.seeds.no">Seeds Consulting AS</a>',
-                           "Copyright (C) 1999 - 2015 <a href='http://brookinsconsulting.com'>Brookins Consulting</a>",
-            'License' => 'GNU General Public License v2.0'
+            'Name' => 'Swark for Exponential',
+            'Version' => '1.0.9',
+            'Official status' => 'Supported',
+            'Copyright' => 'Copyright (C) 2008 <a href="http://www.seeds.no">Seeds Consulting AS</a>, '
+                         . "Copyright (C) 1999 - 2015 <a href='http://brookinsconsulting.com'>Brookins Consulting</a>",
+            'License' => 'GNU General Public License v2.0 (or any later version)',
+            'Info_url' => 'https://github.com/se7enxweb/swark'
         );
     }
 }

@@ -14,9 +14,7 @@ class xrowSitemapItemModified extends xrowSitemapItem
         }
         elseif ( is_numeric( $date ) )
         {
-            //$this->date = new DateTime( '@' . $date );
-            $this->date = new DateTime();
-            $this->date->setTimestamp( $date );
+            $this->date = new DateTime( '@' . $date );
         }
     }
 
@@ -33,4 +31,3 @@ class xrowSitemapItemModified extends xrowSitemapItem
         return new xrowSitemapItemModified( $array['date'] );
     }
 }
-?>

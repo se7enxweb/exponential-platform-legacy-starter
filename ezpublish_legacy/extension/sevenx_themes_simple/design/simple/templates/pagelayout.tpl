@@ -18,8 +18,14 @@
 {if is_set( $extra_cache_key )|not}
     {def $extra_cache_key = ''}
 {/if}
+{* Error pages can arrive with the same URI while their title and path name the error: key them
+   by error type and number too (every other page keeps the plain URI key) *}
+{def $uri_cache_key = $module_result.uri}
+{if is_set( $module_result.errorType )}
+{set $uri_cache_key = concat( $module_result.uri, '|error|', $module_result.errorType, '|', first_set( $module_result.errorNumber, '' ) )}
+{/if}
 
-{cache-block keys=array( $module_result.uri, $basket_is_empty, $current_user.contentobject_id, $extra_cache_key )}
+{cache-block keys=array( $uri_cache_key, $basket_is_empty, $current_user.contentobject_id, $extra_cache_key )}
 {def $pagedata         = ezpagedata()
      $pagestyle        = $pagedata.css_classes
      $locales          = fetch( 'content', 'translation_list' )
@@ -52,14 +58,16 @@
     {include uri='design:page_header.tpl'}
   <!-- Header area: END -->
 
-<script>
-<!--
-    var ezpRoot = "{'/'|ezurl( no )|rtrim( '/' )}";
-    var ezpFilesRoot = "{'/'|ezroot( no )|rtrim( '/' )}";
-    var ezpCurrentURL = {cond( is_set( $module_result.node_id ), concat( '"', $module_result.uri|wash( 'javascript' ), '"' ), 'false' )};
-    var ezpReturnURL = {cond( is_set( $module_result.node_id ), $module_result.uri, '/' )|ezurl( , 'full' )};
-// -->
-</script>
+{* ezpRoot, ezpFilesRoot, ezpCurrentURL and ezpReturnURL for scripts that read them: set by
+   javascript/sevenx_themes_simple_page.js from this data block (no inline script) *}
+{set-block variable=$simple_page_conf}{json_encode( hash(
+    'ezpRoot', '/'|ezurl( no )|rtrim( '/' ),
+    'ezpFilesRoot', '/'|ezroot( no )|rtrim( '/' ),
+    'ezpCurrentURL', cond( is_set( $module_result.node_id ), $module_result.uri, false() ),
+    'ezpReturnURL', cond( is_set( $module_result.node_id ), $module_result.uri, '/' )|ezurl( no, 'full' ) ) )}{/set-block}
+<script type="application/json" id="sevenx-themes-simple-page">{$simple_page_conf|explode( '<' )|implode( '\u003c' )|explode( '>' )|implode( '\u003e' )}</script>
+{undef $simple_page_conf}
+{ezscript( array( 'sevenx_themes_simple_page.js' ) )}
 
     <!-- main starts -->
   <main class="main-sections">
@@ -75,7 +83,7 @@
     {/foreach}
   {/if}
 
-  {cache-block keys=array( $module_result.uri, $user_hash, $extra_cache_key )}
+  {cache-block keys=array( $uri_cache_key, $user_hash, $extra_cache_key )}
 
   {*<!-- Top menu area: START -->
   {if $pagedata.top_menu}
@@ -133,7 +141,7 @@
     <!-- Main area: END -->
   </main>
     <!-- main ends -->
-{cache-block keys=array( $module_result.uri, $user_hash, $access_type.name, $extra_cache_key )}
+{cache-block keys=array( $uri_cache_key, $user_hash, $access_type.name, $extra_cache_key )}
 
     {* if is_unset($pagedesign)}
         {def $pagedata   = ezpagedata()

@@ -58,13 +58,13 @@
 
         {if $node.data_map.product_number.has_content}
         <div class="attribute-product-number">
-           Product Number: {attribute_view_gui attribute=$node.object.data_map.product_number}
+           {'Product Number:'|i18n( 'design/ezwebin/full/product' )} {attribute_view_gui attribute=$node.object.data_map.product_number}
         </div>
         {/if}
 
         {if $node.data_map.product_size.has_content}
         <div class="attribute-product-size">
-           Package Size: {attribute_view_gui attribute=$node.object.data_map.product_size}
+           {'Package Size:'|i18n( 'design/ezwebin/full/product' )} {attribute_view_gui attribute=$node.object.data_map.product_size}
         </div>
         {/if}
         <div class="attribute-price">
@@ -87,13 +87,13 @@
         {undef $product_category_attribute}
 
         <div class="content-action">
-            <input type="submit" class="defaultbutton" name="ActionAddToBasket" value="{"Add to basket"|i18n("design/ezwebin/full/product")}" />
+            <input type="submit" class="defaultbutton" name="ActionAddToBasket" value="{"Add to basket"|i18n("design/ezwebin/full/product")}">
 {*
-            <input class="button" type="submit" name="ActionAddToWishList" value="{"Add to wish list"|i18n("design/ezwebin/full/product")}" />
+            <input class="button" type="submit" name="ActionAddToWishList" value="{"Add to wish list"|i18n("design/ezwebin/full/product")}">
 *}
-            <input type="hidden" name="ContentNodeID" value="{$node.node_id}" />
-            <input type="hidden" name="ContentObjectID" value="{$node.object.id}" />
-            <input type="hidden" name="ViewMode" value="full" />
+            <input type="hidden" name="ContentNodeID" value="{$node.node_id}">
+            <input type="hidden" name="ContentObjectID" value="{$node.object.id}">
+            <input type="hidden" name="ViewMode" value="full">
         </div>
 
        {* Related products. *}

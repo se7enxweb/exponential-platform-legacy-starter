@@ -48,7 +48,7 @@
     </message>
     <message>
         <source>eZ Image Editor</source>
-        <translation>eZ Image Editor</translation>
+        <translation>Editor de imagens eZ</translation>
     </message>
     <message>
         <source>Save and Close</source>
@@ -61,6 +61,10 @@
     <message>
         <source>Close without saving</source>
         <translation>Fechar sem salvar</translation>
+    </message>
+    <message>
+        <source>If you leave without saving, all your modifications will be definitely lost</source>
+        <translation>Se você sair sem salvar, todas as suas alterações serão perdidas definitivamente</translation>
     </message>
     <message>
         <source>Quit</source>
@@ -76,7 +80,7 @@
     </message>
     <message>
         <source>Ok</source>
-        <translation>Ok</translation>
+        <translation>OK</translation>
     </message>
     <message>
         <source>Select</source>

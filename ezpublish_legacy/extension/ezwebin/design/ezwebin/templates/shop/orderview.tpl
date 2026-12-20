@@ -1,6 +1,4 @@
 <div class="border-box">
-<div class="border-tl"><div class="border-tr"><div class="border-tc"></div></div></div>
-<div class="border-ml"><div class="border-mr"><div class="border-mc float-break">
 
 <div class="shop-orderview">
 
@@ -21,7 +19,7 @@
          symbol = $currency.symbol}
 {/if}
 
-<br />
+<br>
 
 <h3>{'Product items'|i18n( 'design/ezwebin/shop/orderview' )}</h3>
 <table class="list" width="100%" cellspacing="0" cellpadding="0" border="0">
@@ -149,6 +147,4 @@
 
 </div>
 
-</div></div></div>
-<div class="border-bl"><div class="border-br"><div class="border-bc"></div></div></div>
 </div>

@@ -2,6 +2,7 @@
 /**
  * File containing the eZContentObjectTreeNodeOperations class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -50,15 +51,33 @@ class eZContentObjectTreeNodeOperations
         if ( !$object )
             return false;
 
+        // A node cannot go below itself: the paths of the subtree would point
+        // into the subtree, and the nodes would be cut off from the tree
+        $newParentNode = eZContentObjectTreeNode::fetch( $newParentNodeID );
+        if ( !$newParentNode ||
+             strpos( $newParentNode->attribute( 'path_string' ), $node->attribute( 'path_string' ) ) === 0 )
+        {
+            eZDebug::writeError( "Node $nodeID cannot be moved below node $newParentNodeID", __METHOD__ );
+            return false;
+        }
+
+        // A user account (or group) moved into a group whose new accounts need approval: only for someone who would
+        // not wait for that approval when publishing it there (doc/eng-us/bc/6.0/user-account-approval.md)
+        if ( class_exists( 'expUserApproval' ) && !expUserApproval::placementAllowed( $object, $newParentNode ) )
+            return false;
+
+        // Listeners of the filter content/relocate may refuse the placement (a page in preparation keeps its content until its release)
+        if ( !ezpEvent::getInstance()->filter( 'content/relocate', true, $node, $newParentNode ) )
+        {
+            eZDebug::writeWarning( "Node $nodeID may not be moved below node $newParentNodeID", __METHOD__ );
+            return false;
+        }
+
         $objectID = $object->attribute( 'id' );
         $oldParentNode = $node->fetchParent();
         $oldParentObject = $oldParentNode->object();
 
-        // clear user policy cache if this is a user object
-        if ( in_array( $object->attribute( 'contentclass_id' ), eZUser::contentClassIDs() ) )
-        {
-            eZUser::purgeUserCacheByUserId( $object->attribute( 'id' ) );
-        }
+        $isUser = in_array( $object->attribute( 'contentclass_id' ), eZUser::contentClassIDs() );
 
         // clear cache for old placement.
         // If child count exceeds threshold, do nothing here, and instead clear all view cache at the end.
@@ -70,47 +89,80 @@ class eZContentObjectTreeNodeOperations
 
         $db = eZDB::instance();
         $db->begin();
-
-        $node->move( $newParentNodeID );
-
-        $newNode = eZContentObjectTreeNode::fetchNode( $objectID, $newParentNodeID );
-
-        if ( $newNode )
+        try
         {
-            $newNode->updateSubTreePath( true, true );
-            if ( $newNode->attribute( 'main_node_id' ) == $newNode->attribute( 'node_id' ) )
+
+            $node->move( $newParentNodeID );
+
+            $newNode = eZContentObjectTreeNode::fetchNode( $objectID, $newParentNodeID );
+
+            if ( $newNode )
             {
-                // If the main node is moved we need to check if the section ID must change
-                $newParentNode = $newNode->fetchParent();
-                $newParentObject = $newParentNode->object();
-                if ( $object->attribute( 'section_id' ) != $newParentObject->attribute( 'section_id' ) )
+                $newNode->updateSubTreePath( true, true );
+                if ( $newNode->attribute( 'main_node_id' ) == $newNode->attribute( 'node_id' ) )
                 {
+                    // If the main node is moved we need to check if the section ID must change
+                    $newParentNode = $newNode->fetchParent();
+                    $newParentObject = $newParentNode->object();
+                    if ( $object->attribute( 'section_id' ) != $newParentObject->attribute( 'section_id' ) )
+                    {
 
-                    eZContentObjectTreeNode::assignSectionToSubTree( $newNode->attribute( 'main_node_id' ),
-                                                                     $newParentObject->attribute( 'section_id' ),
-                                                                     $oldParentObject->attribute( 'section_id' ) );
+                        eZContentObjectTreeNode::assignSectionToSubTree( $newNode->attribute( 'main_node_id' ),
+                                                                         $newParentObject->attribute( 'section_id' ),
+                                                                         $oldParentObject->attribute( 'section_id' ) );
+                    }
                 }
+
+                // modify assignment
+                $curVersion     = $object->attribute( 'current_version' );
+                $nodeAssignment = eZNodeAssignment::fetch( $objectID, $curVersion, $oldParentNode->attribute( 'node_id' ) );
+
+                if ( $nodeAssignment )
+                {
+                    $nodeAssignment->setAttribute( 'parent_node', $newParentNodeID );
+                    $nodeAssignment->setAttribute( 'op_code', eZNodeAssignment::OP_CODE_MOVE );
+                    $nodeAssignment->store();
+                }
+
+                $result = true;
             }
-
-            // modify assignment
-            $curVersion     = $object->attribute( 'current_version' );
-            $nodeAssignment = eZNodeAssignment::fetch( $objectID, $curVersion, $oldParentNode->attribute( 'node_id' ) );
-
-            if ( $nodeAssignment )
+            else
             {
-                $nodeAssignment->setAttribute( 'parent_node', $newParentNodeID );
-                $nodeAssignment->setAttribute( 'op_code', eZNodeAssignment::OP_CODE_MOVE );
-                $nodeAssignment->store();
+                eZDebug::writeError( "Node $nodeID was moved to $newParentNodeID but fetching the new node failed" );
             }
 
-            $result = true;
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
+        $db->commit();
+
+        // Expire the cached rights only now: a request between the purge and the commit would rebuild them from
+        // the old tree, and that file would stay valid.
+        if ( $isUser )
+        {
+            eZUser::purgeUserCacheByUserId( $objectID );
         }
         else
         {
-            eZDebug::writeError( "Node $nodeID was moved to $newParentNodeID but fetching the new node failed" );
+            // The members of a moved group inherit different roles, whatever depth they are at. The count ignores
+            // the limitations of the current user and the languages of the siteaccess: it must see every account.
+            $userClassIDs = eZUser::contentClassIDs();
+            if ( !empty( $userClassIDs ) &&
+                 eZContentObjectTreeNode::subTreeCountByNodeID( array( 'ClassFilterType' => 'include',
+                                                                       'ClassFilterArray' => $userClassIDs,
+                                                                       'Limitation' => array(),
+                                                                       'IgnoreVisibility' => true,
+                                                                       'Language' => eZContentLanguage::fetchLocaleList() ),
+                                                                $nodeID ) > 0 )
+            {
+                eZUser::cleanupCache();
+            }
         }
-
-        $db->commit();
 
         if ( $newNode && !empty($nodeAssignment) )
         {
@@ -195,6 +247,40 @@ class eZContentObjectTreeNodeOperations
         $notifications = self::copySubtree( $nodeID, $newParentNodeID, $notifications, true, true, true );
 
         return $notifications;
+    }
+
+    /**
+     * Records a subtree copy (doc/eng-us/bc/6.0/audit.md, content.node.copy, F2): the subtree's root is the parent event,
+     * every other node copied a child. Used by copySubtree() and the content/copysubtree view.
+     *
+     * @param int $srcNodeID
+     * @param eZContentObjectTreeNode $sourceNode
+     * @param eZContentObjectTreeNode $destinationNode
+     * @param array $syncSrc source node ids
+     * @param array $syncNew the new node ids, in the same order
+     * @param int $countNodes
+     * @param int $countObjects
+     */
+    static public function auditSubtreeCopy( $srcNodeID, $sourceNode, $destinationNode, array $syncSrc, array $syncNew, $countNodes, $countObjects )
+    {
+        if ( !class_exists( 'expAuditHook' ) || !expAuditHook::on( 'content.node.copy' ) )
+            return;
+        $rootKey = array_search( $srcNodeID, $syncSrc );
+        $parent = expAuditHook::begin( 'content.node.copy', array(
+            'object' => expAuditHook::node( $sourceNode ), 'target' => expAuditHook::node( $destinationNode ),
+            'after' => array( 'node' => $rootKey !== false && isset( $syncNew[$rootKey] ) ? (int)$syncNew[$rootKey] : null,
+                              'nodes' => (int)$countNodes, 'objects' => (int)$countObjects ) ) );
+        if ( $parent === null )
+            return;
+        foreach ( $syncSrc as $i => $srcID )
+        {
+            if ( $srcID == $srcNodeID )
+                continue;
+            expAuditHook::emit( 'content.node.copy', array( 'parent' => $parent,
+                'object' => array( 'type' => 'node', 'id' => (int)$srcID ),
+                'after' => array( 'node' => isset( $syncNew[$i] ) ? (int)$syncNew[$i] : null ) ) );
+        }
+        expAuditHook::end( $parent );
     }
 
     static public function copySubtree( $srcNodeID, $dstNodeID, &$notifications, $allVersions, $keepCreator, $keepTime )
@@ -326,6 +412,9 @@ class eZContentObjectTreeNodeOperations
         eZDebug::writeDebug( $objectIDBlackList, "Copy subtree: Not copied object IDs list:" );
         eZDebug::writeDebug( $nodeIDBlackList, "Copy subtree: Not copied node IDs list:" );
 
+        self::auditSubtreeCopy( $srcNodeID, $sourceSubTreeMainNode, $destinationNode, $syncNodeIDListSrc, $syncNodeIDListNew,
+                                $countNewNodes, $countNewObjects );
+
         $key = array_search( $sourceSubTreeMainNodeID, $syncNodeIDListSrc );
         if ( $key === false )
         {
@@ -358,8 +447,13 @@ class eZContentObjectTreeNodeOperations
             return $notifications;
         }
 
-        $idListINString = $db->generateSQLINStatement( $syncObjectIDListNew, 'from_contentobject_id', false, false, 'int' );
-        $relatedRecordsList = $db->arrayQuery( "SELECT * FROM ezcontentobject_link WHERE $idListINString" );
+        // every copied object: asked in IN lists of expDBInList::chunkSize()
+        $relatedRecordsList = expDBInList::rows( $db, 'SELECT * FROM ezcontentobject_link WHERE', $syncObjectIDListNew, 'from_contentobject_id' );
+        if ( $relatedRecordsList === false )
+        {
+            eZDebug::writeError( "Cannot read the relations of the copied objects.", "Subtree Copy Error!" );
+            $relatedRecordsList = array();
+        }
 
         foreach ( $relatedRecordsList as $relatedEntry )
         {
@@ -375,121 +469,27 @@ class eZContentObjectTreeNodeOperations
         // 4. duplicating of global links for new contentobjects (in ezurl_object_link) are automatic during copy of contentobject.
         //    it was fixed as bug patch.
 
-        // 5. fixing node_ids and object_ids in ezxmltext attributes of copied objects
+        // 5. fixing node_ids and object_ids of links and embeds in ezxmltext attributes of copied objects
+        //    (parsed as XML: links before, between and after literal blocks are found, literal blocks stay untouched)
+        $nodeIDMap = expContentJobCopySubtree::idMap( $syncNodeIDListSrc, $syncNodeIDListNew );
+        $objectIDMap = expContentJobCopySubtree::idMap( $syncObjectIDListSrc, $syncObjectIDListNew );
         $conditions = array( 'contentobject_id' => '', // 5
-                            'data_type_string' => 'ezxmltext' );
+                             'data_type_string' => 'ezxmltext' );
 
         foreach ( $syncObjectIDListNew as $contentObjectID )
         {
             $conditions[ 'contentobject_id' ] = $contentObjectID;
             $attributeList = eZPersistentObject::fetchObjectList( eZContentObjectAttribute::definition(), null, $conditions );
-            if ( count( $attributeList ) == 0 )
+            foreach ( (array) $attributeList as $xmlAttribute )
             {
-                continue;
-            }
-            foreach ( $attributeList as $xmlAttribute )
-            {
-                $xmlText = $xmlAttribute->attribute( 'data_text' );
-                $xmlTextLen = strlen ( $xmlText );
-                $isTextModified = false;
-                $curPos = 0;
-
-                while ( $curPos < $xmlTextLen )
+                $xmlText = (string) $xmlAttribute->attribute( 'data_text' );
+                $fixedXmlText = expContentJobCopySubtree::remapXMLText( $xmlText, $nodeIDMap, $objectIDMap );
+                if ( $fixedXmlText !== $xmlText )
                 {
-                    $literalTagBeginPos = strpos( $xmlText, "<literal", $curPos );
-                    if ( $literalTagBeginPos )
-                    {
-                        $literalTagEndPos = strpos( $xmlText, "</literal>", $literalTagBeginPos );
-                        if ( $literalTagEndPos === false )
-                            break;
-                        $curPos = $literalTagEndPos + 9;
-                    }
-
-                    if ( ($tagBeginPos = strpos( $xmlText, "<link", $curPos )) !== false or
-                        ($tagBeginPos = strpos( $xmlText, "<a"   , $curPos )) !== false or
-                        ($tagBeginPos = strpos( $xmlText, "<embed",$curPos )) !== false )
-                    {
-                        $tagEndPos = strpos( $xmlText, ">", $tagBeginPos + 1 );
-                        if ( $tagEndPos === false )
-                            break;
-
-                        $tagText = substr( $xmlText, $tagBeginPos, $tagEndPos - $tagBeginPos );
-
-                        if ( ($nodeIDAttributePos = strpos( $tagText, " node_id=\"" )) !== false )
-                        {
-                            $idNumberPos = $nodeIDAttributePos + 10;
-                            $quoteEndPos = strpos( $tagText, "\"", $idNumberPos );
-
-                            if ( $quoteEndPos !== false )
-                            {
-                                $idNumber = substr( $tagText, $idNumberPos, $quoteEndPos - $idNumberPos );
-                                $key = array_search( (int) $idNumber, $syncNodeIDListSrc );
-
-                                if ( $key !== false )
-                                {
-                                    $tagText = substr_replace( $tagText, (string) $syncNodeIDListNew[ $key ], $idNumberPos, $quoteEndPos - $idNumberPos );
-                                    $xmlText = substr_replace( $xmlText, $tagText, $tagBeginPos, $tagEndPos - $tagBeginPos );
-                                    $isTextModified = true;
-                                }
-                            }
-                        }
-                        else if ( ($objectIDAttributePos = strpos( $tagText, " object_id=\"" )) !== false )
-                        {
-                            $idNumberPos = $objectIDAttributePos + 12;
-                            $quoteEndPos = strpos( $tagText, "\"", $idNumberPos );
-
-                            if ( $quoteEndPos !== false )
-                            {
-                                $idNumber = substr( $tagText, $idNumberPos, $quoteEndPos - $idNumberPos );
-                                $key = array_search( (int) $idNumber, $syncObjectIDListSrc );
-                                if ( $key !== false )
-                                {
-                                    $tagText = substr_replace( $tagText, (string) $syncObjectIDListNew[ $key ], $idNumberPos, $quoteEndPos - $idNumberPos );
-                                    $xmlText = substr_replace( $xmlText, $tagText, $tagBeginPos, $tagEndPos - $tagBeginPos );
-                                    $isTextModified = true;
-                                }
-                            }
-                        }
-                        $curPos = $tagEndPos;
-                    }
-                    else if ( ($tagBeginPos = strpos( $xmlText, "<object", $curPos )) !== false )
-                    {
-                        $tagEndPos = strpos( $xmlText, ">", $tagBeginPos + 1 );
-                        if ( !$tagEndPos )
-                            break;
-
-                        $tagText = substr( $xmlText, $tagBeginPos, $tagEndPos - $tagBeginPos );
-
-                        if ( ($idAttributePos = strpos( $tagText, " id=\"" )) !== false )
-                        {
-                            $idNumberPos = $idAttributePos + 5;
-                            $quoteEndPos = strpos( $tagText, "\"", $idNumberPos );
-
-                            if ( $quoteEndPos !== false )
-                            {
-                                $idNumber = substr( $tagText, $idNumberPos, $quoteEndPos - $idNumberPos );
-                                $key = array_search( (int) $idNumber, $syncObjectIDListSrc );
-                                if ( $key !== false )
-                                {
-                                    $tagText = substr_replace( $tagText, (string) $syncObjectIDListNew[ $key ], $idNumberPos, $quoteEndPos - $idNumberPos );
-                                    $xmlText = substr_replace( $xmlText, $tagText, $tagBeginPos, $tagEndPos - $tagBeginPos );
-                                    $isTextModified = true;
-                                }
-                            }
-                        }
-                        $curPos = $tagEndPos;
-                    }
-                    else
-                        break;
-
-                } // while END
-
-                if ( $isTextModified )
-                {
-                    $xmlAttribute->setAttribute( 'data_text', $xmlText );
+                    $xmlAttribute->setAttribute( 'data_text', $fixedXmlText );
                     $xmlAttribute->store();
                 }
-            } // foreach END
+            }
         }
 
         // 6. fixing datatype ezobjectrelationlist
@@ -726,67 +726,77 @@ class eZContentObjectTreeNodeOperations
 
         $db = eZDB::instance();
         $db->begin();
-
-        // make copy of source object
-        $newObject             = $sourceObject->copy( $allVersions ); // insert source and new object's ids in $syncObjectIDList
-        // We should reset section that will be updated in updateSectionID().
-        // If sectionID is 0 than the object has been newly created
-        $newObject->setAttribute( 'section_id', 0 );
-        $newObject->store();
-
-        $syncObjectIDListSrc[] = $sourceObjectID;
-
-        $curVersion        = $newObject->attribute( 'current_version' );
-        $curVersionObject  = $newObject->attribute( 'current' );
-
-        $newObjAssignments = $curVersionObject->attribute( 'node_assignments' );
-
-        // copy nodeassigments:
-        $assignmentsForRemoving = array();
-        $foundMainAssignment = false;
-        foreach ( $newObjAssignments as $assignment )
+        try
         {
-            $parentNodeID = $assignment->attribute( 'parent_node' );
 
-            // if assigment is outside of subtree being copied then do not copy this assigment
-            $key1 = array_search( $parentNodeID, $sourceSubtreeNodeIDList );
-            $key2 = array_search( $parentNodeID, $nodeIDBlackList );
-            if ( $key1 === false or $key2 !== false )
-            {
-                $assignmentsForRemoving[] = $assignment->attribute( 'id' );
-                continue;
-            }
+            // make copy of source object
+            $newObject             = $sourceObject->copy( $allVersions ); // insert source and new object's ids in $syncObjectIDList
+            // We should reset section that will be updated in updateSectionID().
+            // If sectionID is 0 than the object has been newly created
+            $newObject->setAttribute( 'section_id', 0 );
+            $newObject->store();
 
-            $key = array_search( $parentNodeID, $syncNodeIDListSrc );
-            if ( $key === false )
-            {
-                eZDebug::writeError( "Cannot publish contentobject (ID=$sourceObjectID). Parent is not published yet.",
-                                    "Subtree Copy error: copyPublishContentObject()" );
-                return 4;
-            }
+            $syncObjectIDListSrc[] = $sourceObjectID;
 
-            if ( $assignment->attribute( 'is_main' ) )
-                $foundMainAssignment = true;
+            $curVersion        = $newObject->attribute( 'current_version' );
+            $curVersionObject  = $newObject->attribute( 'current' );
 
-            $newParentNodeID = $syncNodeIDListNew[ $key ];
-            $assignment->setAttribute( 'parent_node', $newParentNodeID );
-            $assignment->store();
-        }
-        // remove assigments which are outside of subtree being copied:
-        eZNodeAssignment::purgeByID( $assignmentsForRemoving );
-
-        // if main nodeassigment was not copied then set as main first nodeassigment
-        if ( $foundMainAssignment == false )
-        {
             $newObjAssignments = $curVersionObject->attribute( 'node_assignments' );
-            // We need to check if it has any assignments before changing the data.
-            if ( isset( $newObjAssignments[0] ) )
-            {
-                $newObjAssignments[0]->setAttribute( 'is_main', 1 );
-                $newObjAssignments[0]->store();
-            }
-        }
 
+            // copy nodeassigments:
+            $assignmentsForRemoving = array();
+            $foundMainAssignment = false;
+            foreach ( $newObjAssignments as $assignment )
+            {
+                $parentNodeID = $assignment->attribute( 'parent_node' );
+
+                // if assigment is outside of subtree being copied then do not copy this assigment
+                $key1 = array_search( $parentNodeID, $sourceSubtreeNodeIDList );
+                $key2 = array_search( $parentNodeID, $nodeIDBlackList );
+                if ( $key1 === false or $key2 !== false )
+                {
+                    $assignmentsForRemoving[] = $assignment->attribute( 'id' );
+                    continue;
+                }
+
+                $key = array_search( $parentNodeID, $syncNodeIDListSrc );
+                if ( $key === false )
+                {
+                    eZDebug::writeError( "Cannot publish contentobject (ID=$sourceObjectID). Parent is not published yet.",
+                                        "Subtree Copy error: copyPublishContentObject()" );
+                    return 4;
+                }
+
+                if ( $assignment->attribute( 'is_main' ) )
+                    $foundMainAssignment = true;
+
+                $newParentNodeID = $syncNodeIDListNew[ $key ];
+                $assignment->setAttribute( 'parent_node', $newParentNodeID );
+                $assignment->store();
+            }
+            // remove assigments which are outside of subtree being copied:
+            eZNodeAssignment::purgeByID( $assignmentsForRemoving );
+
+            // if main nodeassigment was not copied then set as main first nodeassigment
+            if ( $foundMainAssignment == false )
+            {
+                $newObjAssignments = $curVersionObject->attribute( 'node_assignments' );
+                // We need to check if it has any assignments before changing the data.
+                if ( isset( $newObjAssignments[0] ) )
+                {
+                    $newObjAssignments[0]->setAttribute( 'is_main', 1 );
+                    $newObjAssignments[0]->store();
+                }
+            }
+
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
 
         // publish the newly created object

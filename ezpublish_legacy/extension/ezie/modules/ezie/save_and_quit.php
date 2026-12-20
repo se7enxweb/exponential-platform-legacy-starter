@@ -1,43 +1,15 @@
 <?php
 /**
- * File containing the ezie no save & quit menu item handler
+ * File containing the ezie save & quit menu item handler
  *
- * @copyright Copyright (C) eZ Systems AS.
- * @license For full copyright and license information view LICENSE file distributed with this source code.
- * @version //autogentag//
+ * Stores the current history version of the edited image into the image
+ * attribute of the draft, removes the working folder and answers with the
+ * attribute's edit template, which the editor puts back into the edit form.
+ *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
  * @package ezie
  */
 
-$prepare_action = new eZIEImagePreAction();
-$imageId = $prepare_action->getImageId();
-$imageVersion = $prepare_action->getImageVersion();
-
-$imageAttribute = eZContentObjectAttribute::fetch( $imageId, $imageVersion );
-
-// Save the class attribute
-$imageHandler = $prepare_action->getImageHandler();
-$imageHandler->initializeFromFile( $prepare_action->getImagePath(), $imageHandler->attribute( 'alternative_text' ), $imageHandler->attribute( 'original_filename' ) );
-
-// TODO: what's $contentobjectattribute (ask jerome) ?
-$imageHandler->store( $imageAttribute );
-
-// remove view cache if needed
-eZContentCacheManager::clearObjectViewCacheIfNeeded( $imageAttribute->attribute( 'contentobject_id' ) );
-
-// delete all the images in working directory
-// delete working directory
-$working_folder = eZDir::dirpath( $prepare_action->getImagePath() );
-
-// deletes the working folder recursively
-eZDir::recursiveDelete( $working_folder );
-
-// new attribute
-$imageAttribute = eZContentObjectAttribute::fetch( $imageId, $imageVersion );
-
-// @todo Use proper JSON, but this will do for now.
-$tpl = eZTemplate::factory();
-$tpl->setVariable( 'ezie_ajax_response', true );
-$tpl->setVariable( 'attribute', $imageAttribute );
-echo $tpl->fetch( "design:content/datatype/edit/ezimage.tpl" );
-eZExecution::cleanExit();
-?>
+// The code is in extension/ezie/classes/runnable/views/ezie/save_and_quit.php (#207); this file is the entry point.
+return \Exponential\View\Extension\Ezie\Ezie\SaveAndQuit::main( __FILE__, get_defined_vars() );

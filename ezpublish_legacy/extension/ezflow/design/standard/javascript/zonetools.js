@@ -1,141 +1,85 @@
 /**
- * @author ls
+ * Zone layout selector of the page datatype editor (plain JavaScript, an ES module): when the new layout has fewer
+ * zones than the current one, the previous zones must be mapped to the new ones before the layout can be set.
  */
+( function () {
+    'use strict';
+    var eZFlow = window.eZFlow = window.eZFlow || {};
+    if ( eZFlow.ZoneLayout && eZFlow.ZoneLayout.version === 2 ) return;
 
-YAHOO.namespace("ez");
+    var getSelectedZone = function () {
+        return document.querySelector( 'input.zone-type-selector:checked' ) || false;
+    };
 
-YAHOO.ez.ZoneLayout = function() {
-
-    // Private
-    
-    var Dom = YAHOO.util.Dom,
-        Event = YAHOO.util.Event,
-        JSON = YAHOO.lang.JSON;
-
-    var getSelectedZone = function() {
-        var selectedZone = false;
-        var selectedZoneArray = Dom.getElementsBy( function(el) {
-            if(el.className == "zone-type-selector"
-                    && el.checked ) {
-                return true;
-            }
-        }, "input");
-        
-        if( selectedZoneArray[0] ) {
-            selectedZone = selectedZoneArray[0];
-        }
-        return selectedZone;
-    }
-    
-    var setValidatorListener = function() {
-        var zoneLayoutButton = Dom.get("set-zone-layout");
-        
-        if(zoneLayoutButton) {
-            Event.on(zoneLayoutButton, "click", validate);
-        }
-    }
-
-    var objectConv = function(a) {
-        var o = {};
-        for (var i = 0; i < a.length; i++) {
-            o[a[i]] = '';
-        }
+    var option = function ( value, text ) {
+        var o = document.createElement( 'option' );
+        o.value = value;
+        o.textContent = text;
         return o;
-    }
+    };
 
-    var validate = function(e) {
+    var validate = function ( e ) {
         var selecZoneTypeElem = getSelectedZone();
-        var allowedZones = JSON.parse(YAHOO.ez.ZoneLayout.cfg.allowedzones);
-        var allowedZoneCount = allowedZones.length;
+        if ( !selecZoneTypeElem ) return;
+        var allowedZones = JSON.parse( eZFlow.ZoneLayout.cfg.allowedzones ), selectedZoneType, zoneLayout;
+        allowedZones.forEach( function ( allowedZone ) {
+            if ( allowedZone.type == selecZoneTypeElem.value ) selectedZoneType = allowedZone;
+            if ( allowedZone.type == eZFlow.ZoneLayout.cfg.zonelayout ) zoneLayout = allowedZone;
+        } );
+        if ( !selectedZoneType || !zoneLayout ) return;
 
-        for(var i=0; i<allowedZoneCount; i++) {
-            var allowedZone = allowedZones[i];
+        var zoneCountDiff = selectedZoneType.zones.length < zoneLayout.zones.length ? zoneLayout.zones.length - selectedZoneType.zones.length : 0;
+        var zoneMapContainer = document.getElementById( 'zone-map-container' );
+        var zoneMapPlaceholder = document.getElementById( 'zone-map-placeholder' );
+        var typeClass = 'type_' + selectedZoneType.type;
 
-            if(allowedZone.type == selecZoneTypeElem.value) {
-                var selectedZoneType = allowedZone;
-            }
-            
-            if(allowedZone.type == YAHOO.ez.ZoneLayout.cfg.zonelayout) {
-                var zoneLayout = allowedZone;
-            }
-        }
-        
-        var zoneCountDiff = 0;
-        var allowedZonesCount = selectedZoneType.zones.length;
-        var existingZoneCount = zoneLayout.zones.length;
+        if ( zoneCountDiff !== 0 && !zoneMapPlaceholder.classList.contains( typeClass ) ) {
+            zoneMapPlaceholder.className = typeClass;
+            zoneMapContainer.classList.remove( 'hide' );
+            zoneMapContainer.classList.add( 'show' );
 
-        if ( allowedZonesCount < existingZoneCount )
-            zoneCountDiff = existingZoneCount - allowedZonesCount;
-        
-        var zoneMapContainer = Dom.get('zone-map-container');
-        var zoneMapPlaceholder = Dom.get('zone-map-placeholder');
-        
-        if ( zoneCountDiff != 0 && !Dom.hasClass(zoneMapPlaceholder, 'type_' + selectedZoneType.type) ) {
-            zoneMapPlaceholder.className = '';
-            Dom.addClass(zoneMapPlaceholder, 'type_' + selectedZoneType.type);
-            Dom.replaceClass(zoneMapContainer, 'hide', 'show');
-            
-            Dom.get('zone-map-type').innerHTML = '<p class="zone-map-type">' + selectedZoneType.name + ' [' + selectedZoneType.type + ']</p>'
-            
-            var html = '';
-            var currZones = zoneLayout.zones;
-            var currZonesCount = zoneLayout.zones.length;
-            var selZones = selectedZoneType.zones;
-            var selZoneCount = selectedZoneType.zones.length;
-            
-            for(var i=0; i<selZoneCount; i++) {
-                var selZone = selZones[i];
-                html += '<div class="zone-map-item">';
-                html += '<label>' + selZone.name + '</label>';
-                html += '<select name="ContentObjectAttribute_ezpage_zone_map[' + selZone.id + ']">';
+            var typeLabel = document.createElement( 'p' );
+            typeLabel.className = 'zone-map-type';
+            typeLabel.textContent = selectedZoneType.name + ' [' + selectedZoneType.type + ']';
+            document.getElementById( 'zone-map-type' ).replaceChildren( typeLabel );
 
-                for(var j=0; j<currZonesCount; j++) {
-                    var currZone = currZones[j];
-                    html += '<option value="' + currZone.id  + '">';
-                    html += currZone.name;
-                    html += '</option>';
-                }
-
-                html += '</select>';
-                html += '</div>';
-            }
-            
-            zoneMapPlaceholder.innerHTML = html;
-            Event.preventDefault(e);
+            zoneMapPlaceholder.replaceChildren();
+            selectedZoneType.zones.forEach( function ( selZone ) {
+                var item = document.createElement( 'div' ), label = document.createElement( 'label' ), select = document.createElement( 'select' );
+                item.className = 'zone-map-item';
+                select.id = 'zone-map-' + selZone.id;
+                label.htmlFor = select.id;
+                label.textContent = selZone.name;
+                select.name = 'ContentObjectAttribute_ezpage_zone_map[' + selZone.id + ']';
+                zoneLayout.zones.forEach( function ( currZone ) { select.appendChild( option( currZone.id, currZone.name ) ); } );
+                item.append( label, select );
+                zoneMapPlaceholder.appendChild( item );
+            } );
+            e.preventDefault();
+            var first = zoneMapPlaceholder.querySelector( 'select' );
+            if ( first ) first.focus();
+            return;
         }
 
-        if (zoneCountDiff != 0 && Dom.hasClass(zoneMapPlaceholder, 'type_' + selectedZoneType.type)) {
-            var zoneIDArray = [];
-            var selectElements = Dom.getElementsBy(function(e){
-                return true;
-            }, 'select', 'zone-map-container');
-            
-            var selectElementsCount = selectElements.length;
-            for (var i = 0; i < selectElementsCount; i++) {
-                var selectElement = selectElements[i];
-                var selectedIndex = selectElement.selectedIndex;
-                var selectedValue = selectElement[selectedIndex].value;
-                
-                if (selectedValue in objectConv(zoneIDArray)) {
-                    Event.preventDefault(e);
-                }
-                else {
-                    zoneIDArray.push(selectedValue);
-                }
-            }
+        if ( zoneCountDiff !== 0 && zoneMapPlaceholder.classList.contains( typeClass ) ) {
+            var seen = {};
+            document.querySelectorAll( '#zone-map-container select' ).forEach( function ( select ) {
+                var value = select.value;
+                if ( seen[value] ) e.preventDefault();
+                else seen[value] = true;
+            } );
         }
-    }
-    
-    // Public
+    };
 
-    return {
-        
-        init: function() {
-            setValidatorListener();
+    eZFlow.ZoneLayout = {
+        version: 2,
+        init: function () {
+            var button = document.getElementById( 'set-zone-layout' );
+            if ( button && !button.__ezflowZone ) {
+                button.__ezflowZone = true;
+                button.addEventListener( 'click', validate );
+            }
         },
-        
         cfg: {}
-        
-    }
-
-}();
+    };
+}() );

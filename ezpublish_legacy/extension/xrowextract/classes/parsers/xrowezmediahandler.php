@@ -1,21 +1,19 @@
 <?php
 class XroweZMediaExportHandler extends XrowBaseHandler
 {
-       function exportAttribute( &$attribute )
+       /** @param eZContentObjectAttribute $attribute */
+       function exportAttribute( &$attribute ): string
        {
-			$content = $attribute->content();
-		    			
-			if ($content)
-			{
-		    	$info = $content->storedFileInfo();
-		    	if ($info['filename'] != '')
-		    	{
-					$filePath = $content->filePath();
-					return $filePath;   	
-		    	}
-			}
-
-		    return;   	
+            $content = $attribute->content();
+            if ( $content instanceof eZMedia )
+            {
+                $info = $content->storedFileInfo();
+                if ( $info['filename'] != '' )
+                {
+                    return $this->escape( $content->filePath() );
+                }
+            }
+            return $this->escape( '' );
        }
 }
 ?>

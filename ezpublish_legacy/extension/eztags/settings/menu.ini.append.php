@@ -11,8 +11,8 @@ Tabs[]=eztags
 #        [AdminDesignSettings] IconList[] (Bootstrap Icons); a name it does not know draws no icon.
 Icon=tags
 NavigationPartIdentifier=eztagsnavigationpart
-Name=eZ Tags
-Tooltip=eZ Tags dashboard
+Name=Tags
+Tooltip=Tags dashboard
 URL[]
 URL[default]=tags/dashboard
 Enabled[]

@@ -2,6 +2,7 @@
 /**
  * File containing the ezpI18n class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -62,6 +63,19 @@ class ezpI18n
     }
 
     /**
+     * Whether a source is a message key (approval_mail_subject, mail_link_expired) rather than a text: lower-case words
+     * joined by underscores. An extension that writes its texts as keys keeps their English in an eng-GB catalogue, so
+     * a key is looked up in eng-GB too, where a text is its own English and is not.
+     *
+     * @param string $source
+     * @return bool
+     */
+    public static function isMessageKey( $source )
+    {
+        return is_string( $source ) && preg_match( '/^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/', $source ) === 1;
+    }
+
+    /**
      * Resets the state ezpI18n class.
      */
     public static function reset()
@@ -109,9 +123,12 @@ class ezpI18n
     protected static function translateText( $context, $source, $comment = null, $arguments = null )
     {
         $localeCode = eZLocale::instance()->localeFullCode();
-        if ( $localeCode == 'eng-GB' )
+        // eng-GB is the source locale and has no translation file, so its lookups are
+        // skipped (and with them the missing-translation debug noise), except for a message key, whose English is
+        // in the eng-GB catalogue of the extension that uses it (isMessageKey()). eng-US has its
+        // own translation (US spelling and wording) and is looked up like any locale.
+        if ( $localeCode == 'eng-GB' && !self::isMessageKey( $source ) )
         {
-            // we don't have ts-file for 'eng-GB'.
             return self::insertArguments( $source, $arguments );
         }
 
@@ -133,6 +150,12 @@ class ezpI18n
         if ( $trans !== null ) {
             return self::insertArguments( $trans, $arguments );
         }
+
+        // The source texts are American English, so a text the eng-US file does not reword is shown as it is
+        // written: not a missing translation. Logging every one of them wrote a debug.log line per text per page
+        // on every eng-US siteaccess (the file rotated about once a minute with debug output on).
+        if ( $localeCode == 'eng-US' )
+            return self::insertArguments( $source, $arguments );
 
         if ( $comment != null and strlen( $comment ) > 0 )
             eZDebug::writeDebug( "Missing translation for message in context: '$context' with comment: '$comment'. The untranslated message is: '$source'", __METHOD__ );

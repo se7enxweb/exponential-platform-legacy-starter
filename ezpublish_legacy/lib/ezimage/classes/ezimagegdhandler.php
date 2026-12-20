@@ -2,6 +2,7 @@
 /**
  * File containing the eZImageGDHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -88,7 +89,7 @@ class eZImageGDHandler extends eZImageHandler
                                           'luminance/gray' => 'setImageLuminanceNamed',
                                           'luminance/sepia' => 'setImageLuminanceNamed',
                                           'color/monochrome' => 'setImageColorThresholdName',
-                                          'border' => 'createImageBorder',
+                                          'border' => 'setImageBorder',
                                           'border/color' => 'setImageBorderColor',
                                           'border/width' => 'setImageBorderWidth' );
         $this->LuminanceColorScales = array( 'luminance/gray' => array( 1.0, 1.0, 1.0 ),
@@ -136,7 +137,8 @@ class eZImageGDHandler extends eZImageHandler
         $outputFunction = $this->OutputMap[$destinationMimeType];
         $outputQualityParameter = $this->OutputQualityMap[$destinationMimeType];
         $inputFile = $sourceMimeData['url'];
-        $outputFile = $destinationMimeData['url'];
+        // Written beside the destination and renamed into place, see eZImageHandler::temporaryPath()
+        $outputFile = eZImageHandler::temporaryPath( $destinationMimeData['url'] );
 
         if ( !file_exists( $inputFile ) )
         {
@@ -147,14 +149,15 @@ class eZImageGDHandler extends eZImageHandler
         $currentImage = $inputFunction( $inputFile );
 
 
-        // ###PHP8PATCH check if imagefile could be loaded if not write error
-        if ( !is_object( $currentImage )  )
+        // a GdImage object from PHP 8.0 on, a resource before; false when the file could not be loaded
+        if ( !is_object( $currentImage ) && !is_resource( $currentImage ) )
         {
             eZDebug::writeError( "Source image $inputFile can not be load with function:  $inputFunction ( inputFile )", __METHOD__ );
             return false;
         }
 
-        $filterVariables = array( 'border-color' => array( 127, 127, 127 ),
+        // ImageMagick's default border colour (#DFDFDF), so an alias without border/color looks the same with both handlers
+        $filterVariables = array( 'border-color' => array( 223, 223, 223 ),
                                   'border-size' => array( 0, 0 ) );
 
         if ( $filters !== false )
@@ -170,7 +173,10 @@ class eZImageGDHandler extends eZImageHandler
                     {
                         if ( $filteredImage != $currentImage )
                         {
-                            ImageDestroy( $currentImage );
+                            // Dropping the last reference frees a GdImage;
+                            // imagedestroy() has done nothing since PHP 8.0
+                            // and is deprecated since 8.5.
+                            unset( $currentImage );
                         }
                         $currentImage = $filteredImage;
                     }
@@ -194,14 +200,13 @@ class eZImageGDHandler extends eZImageHandler
                 $returnCode = $outputFunction( $outputImage, $outputFile );
             }
 
-            ImageDestroy( $outputImage );
         }
         else
             $returnCode = false;
 
         if ( $returnCode )
         {
-            if ( !file_exists( $destinationMimeData['url'] ) )
+            if ( !eZImageHandler::publishTemporary( $outputFile, $destinationMimeData['url'] ) )
             {
                 eZDebug::writeError( "Unknown destination file: " . $destinationMimeData['url'], "eZImageGDHandler(" . $this->HandlerName . ")" );
                 return false;
@@ -211,48 +216,82 @@ class eZImageGDHandler extends eZImageHandler
         }
         else
         {
-            eZDebug::writeWarning( "Failed converting $inputFile ($sourceMimeType) to $outputFile ($destinationMimeType)", __METHOD__ );
+            @unlink( $outputFile );
+            eZDebug::writeWarning( "Failed converting $inputFile ($sourceMimeType) to {$destinationMimeData['url']} ($destinationMimeType)", __METHOD__ );
             return false;
         }
     }
 
+    /*!
+     border/color=R;G;B: the colour of the borders drawn after it, as ImageMagick's -bordercolor.
+    */
     static function setImageBorderColor( &$imageObject, $filterData, &$filterVariables, $sourceMimeData, $destinationMimeData )
     {
-        $filterVariables['border-color'] = $filterData['data'];
+        $data = isset( $filterData['data'] ) && is_array( $filterData['data'] ) ? array_values( $filterData['data'] ) : array();
+        $color = array();
+        for ( $i = 0; $i < 3; ++$i )
+            $color[] = isset( $data[$i] ) && is_numeric( $data[$i] ) ? max( 0, min( 255, (int)$data[$i] ) ) : 0;
+        $filterVariables['border-color'] = $color;
         return false;
     }
 
+    /*!
+     border/width=N: a border N pixels wide on every side, as border=N;N.
+    */
     function setImageBorderWidth( $imageObject, $filterData, &$filterVariables, $sourceMimeData, $destinationMimeData )
     {
-        $filterVariables['border-size'] = array( $filterData['data'][0], $filterData['data'][0] );
+        $data = isset( $filterData['data'] ) && is_array( $filterData['data'] ) ? array_values( $filterData['data'] ) : array();
+        $size = isset( $data[0] ) && is_numeric( $data[0] ) ? max( 0, (int)$data[0] ) : 0;
+        $filterVariables['border-size'] = array( $size, $size );
         return $this->createImageBorder( $imageObject, $filterData, $filterVariables, $sourceMimeData, $destinationMimeData );
     }
 
+    /*!
+     border=W;H: a border W pixels wide left and right and H pixels high at the top and bottom, as ImageMagick's
+     -border WxH. The image grows by twice the border.
+    */
     function setImageBorder( $imageObject, $filterData, &$filterVariables, $sourceMimeData, $destinationMimeData )
     {
-        $filterVariables['border-size'] = array( $filterData['data'][0], $filterData['data'][1] );
+        $data = isset( $filterData['data'] ) && is_array( $filterData['data'] ) ? array_values( $filterData['data'] ) : array();
+        $width = isset( $data[0] ) && is_numeric( $data[0] ) ? max( 0, (int)$data[0] ) : 0;
+        // ImageMagick reads -border 4 as 4x4
+        $height = isset( $data[1] ) && is_numeric( $data[1] ) ? max( 0, (int)$data[1] ) : $width;
+        $filterVariables['border-size'] = array( $width, $height );
         return $this->createImageBorder( $imageObject, $filterData, $filterVariables, $sourceMimeData, $destinationMimeData );
     }
 
+    /*!
+     Draws the border of $filterVariables['border-size'] in $filterVariables['border-color'] around the image.
+     Returns false (the image as it is) for a border of no size.
+    */
     function createImageBorder( $imageObject, $filterData, &$filterVariables, $sourceMimeData, $destinationMimeData )
     {
         $width = ImageSX( $imageObject );
         $height = ImageSY( $imageObject );
-        $borderWidth = $filterVariables['border-size'][0];
-        $borderHeight = $filterVariables['border-size'][1];
+        $borderWidth = max( 0, (int)$filterVariables['border-size'][0] );
+        $borderHeight = max( 0, (int)$filterVariables['border-size'][1] );
+        if ( $borderWidth == 0 && $borderHeight == 0 )
+            return false;
         $borderColor = $filterVariables['border-color'];
-        $newWidth = $width + $borderWidth*2;
-        $newHeight = $height + $borderHeight*2;
+        $newWidth = $width + $borderWidth * 2;
+        $newHeight = $height + $borderHeight * 2;
 
         $temporaryImageObject = $this->imageCopy( $imageObject,
                                                   $this->createGeometry( $newWidth, $newHeight, $borderWidth, $borderHeight ),
                                                   $this->createGeometry( $width, $height, 0, 0 ),
                                                   $sourceMimeData, $destinationMimeData );
-        $color = ImageColorAllocate( $temporaryImageObject, $borderColor[0], $borderColor[1], $borderColor[2] );
-        ImageFilledRectangle( $temporaryImageObject, 0, 0, $newWidth, $borderHeight, $color );
-        ImageFilledRectangle( $temporaryImageObject, $newWidth - $borderWidth, 0, $newWidth, $newHeight, $color );
-        ImageFilledRectangle( $temporaryImageObject, 0, $newHeight - $borderHeight, $newWidth, $newHeight, $color );
-        ImageFilledRectangle( $temporaryImageObject, 0, 0, $borderWidth, $newHeight, $color );
+        $color = ImageColorAllocate( $temporaryImageObject, (int)$borderColor[0], (int)$borderColor[1], (int)$borderColor[2] );
+        // The corners are inclusive: each band is exactly the border, never a pixel of the image
+        if ( $borderHeight > 0 )
+        {
+            ImageFilledRectangle( $temporaryImageObject, 0, 0, $newWidth - 1, $borderHeight - 1, $color );
+            ImageFilledRectangle( $temporaryImageObject, 0, $newHeight - $borderHeight, $newWidth - 1, $newHeight - 1, $color );
+        }
+        if ( $borderWidth > 0 )
+        {
+            ImageFilledRectangle( $temporaryImageObject, 0, 0, $borderWidth - 1, $newHeight - 1, $color );
+            ImageFilledRectangle( $temporaryImageObject, $newWidth - $borderWidth, 0, $newWidth - 1, $newHeight - 1, $color );
+        }
         return $temporaryImageObject;
     }
 
@@ -328,7 +367,7 @@ class eZImageGDHandler extends eZImageHandler
                 $g = $luminance * $gmod;
                 $b = $luminance * $bmod;
 
-                $color = ImageColorAllocate( $imageObject, $r, $g, $b );
+                $color = ImageColorAllocate( $imageObject, (int)$r, (int)$g, (int)$b );
 
                 ImageSetPixel( $imageObject, $x, $y, $color );
             }
@@ -401,6 +440,79 @@ class eZImageGDHandler extends eZImageHandler
             }
         }
         return $imageObject;
+    }
+
+    /**
+     * The size the filter $filter gives an image of $width x $height pixels, computed exactly as the filter
+     * functions of this handler compute it (without an image): for the aliases of on-demand mode, which know their
+     * size before they are made (expImageAliasUrl). Null when the size is not known (a filter that is not a geometry
+     * filter and may change the size).
+     *
+     * @param array $filter name, data
+     * @param int $width
+     * @param int $height
+     * @return array|null array( width, height )
+     * @since 6.0.15
+     */
+    public function filterResultSize( array $filter, $width, $height )
+    {
+        $name = isset( $filter['name'] ) ? $filter['name'] : '';
+        $data = isset( $filter['data'] ) && is_array( $filter['data'] ) ? array_values( $filter['data'] ) : array();
+        $a = isset( $data[0] ) && is_numeric( $data[0] ) ? $data[0] + 0 : null;
+        $b = isset( $data[1] ) && is_numeric( $data[1] ) ? $data[1] + 0 : null;
+        $geometry = null;
+        switch ( $name )
+        {
+            case 'geometry/scale':
+            case 'geometry/scaledownonly':
+                if ( !$a || !$b )
+                    return null;
+                $geometry = $this->calculateScaledAspectGeometry( $width, $height, $a, $b, $name === 'geometry/scale' );
+                break;
+            case 'geometry/scalewidth':
+            case 'geometry/scalewidthdownonly':
+                if ( !$a )
+                    return null;
+                $geometry = $this->calculateFixedWidthAspectGeometry( $width, $height, $a, $name === 'geometry/scalewidth' );
+                break;
+            case 'geometry/scaleheight':
+            case 'geometry/scaleheightdownonly':
+                if ( !$a )
+                    return null;
+                $geometry = $this->calculateFixedHeightAspectGeometry( $width, $height, $a, $name === 'geometry/scaleheight' );
+                break;
+            case 'geometry/scaleexact':
+                if ( $a === null || $b === null )
+                    return null;
+                $geometry = $this->createGeometry( $a, $b );
+                break;
+            case 'geometry/scalepercent':
+                if ( !$a || !$b )
+                    return null;
+                $geometry = $this->calculateScaledPercentAspectGeometry( $width, $height, $a / 100.0, $b / 100.0, true );
+                break;
+            case 'geometry/crop':
+                if ( $a === null || $b === null || !isset( $data[2] ) || !isset( $data[3] ) )
+                    return null;
+                return array( (int)max( min( $a, $width - $data[2] ), 0 ), (int)max( min( $b, $height - $data[3] ), 0 ) );
+            case 'colorspace/gray':
+            case 'luminance':
+            case 'luminance/gray':
+            case 'luminance/sepia':
+            case 'color/monochrome':
+            case 'border/color':
+                return array( (int)$width, (int)$height );
+            case 'border':
+                $a = $a === null ? 0 : max( 0, (int)$a );
+                $b = $b === null ? $a : max( 0, (int)$b );
+                return array( (int)$width + 2 * $a, (int)$height + 2 * $b );
+            case 'border/width':
+                $a = $a === null ? 0 : max( 0, (int)$a );
+                return array( (int)$width + 2 * $a, (int)$height + 2 * $a );
+            default:
+                return null;
+        }
+        return array( (int)$geometry['width'], (int)$geometry['height'] );
     }
 
     /*!

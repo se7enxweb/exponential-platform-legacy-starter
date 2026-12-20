@@ -2,6 +2,7 @@
 /**
  * File containing the eZi18nOperator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -123,7 +124,8 @@ class eZi18nOperator
         if ( $ini->variable( 'RegionalSettings', 'TextTranslation' ) != 'disabled' )
         {
             $language = eZLocale::instance()->localeFullCode();
-            if ( $language != "eng-GB" ) // eng-GB does not need translation
+            // eng-GB does not need translation, but for a message key (its English is in an eng-GB catalogue)
+            if ( $language != "eng-GB" || ezpI18n::isMessageKey( $value ) )
             {
                 $file = 'translation.ts';
                 $ini = eZINI::instance();

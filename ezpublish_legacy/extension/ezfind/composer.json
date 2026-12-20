@@ -1,0 +1,51 @@
+{
+    "name": "se7enxweb/exp_find",
+    "description": "exp_find: Apache Solr search for Exponential, the continuation of eZ Find, with relevance ranking, highlighting, facets, spell checking, search suggestions, elevation and more-like-this.",
+    "type": "exponential-extension",
+    "keywords": [
+        "exponential",
+        "exp_find",
+        "ezfind",
+        "extension",
+        "search",
+        "solr",
+        "facets",
+        "full-text"
+    ],
+    "homepage": "https://github.com/se7enxweb/exp_find",
+    "license": "GPL-2.0-or-later",
+    "authors": [
+        {
+            "name": "7x",
+            "email": "info@se7enx.com",
+            "homepage": "https://se7enx.com",
+            "role": "Maintainer"
+        },
+        {
+            "name": "eZ Publish dev-team & eZ Community",
+            "homepage": "https://github.com/ezsystems/ezfind/contributors"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/se7enxweb/exp_find/issues",
+        "source": "https://github.com/se7enxweb/exp_find"
+    },
+    "minimum-stability": "dev",
+    "require": {
+        "php": "^7.4 || ^8.0",
+        "ext-curl": "*",
+        "se7enxweb/exponential-legacy-installer": "^2.2.6",
+        "se7enxweb/exponential": ">=6.0.0 || dev-main"
+    },
+    "replace": {
+        "se7enxweb/ezfind": "self.version",
+        "se7enxweb/ezfind-ls": "self.version",
+        "ezsystems/ezfind-ls": "self.version"
+    },
+    "extra": {
+        "exponential": { "status": "supported" },
+        "exponential-extension-name": "ezfind",
+        "ezpublish-legacy-extension-name": "ezfind",
+        "installer-name": "ezfind"
+    }
+}

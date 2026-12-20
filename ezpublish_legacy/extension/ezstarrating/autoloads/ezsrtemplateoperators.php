@@ -4,6 +4,7 @@
 //
 // SOFTWARE NAME: eZ Star Rating
 // SOFTWARE RELEASE: 2.x
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 2008 Bruce Morrison, 2009-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -25,15 +26,12 @@
 
 class ezsrTemplateOperators
 {
-    function ezsrTemplateOperators()
-    {
-    }
-
     function operatorList()
     {
         return array( 'fetch_starrating_data',
                       'fetch_starrating_stats',
-                      'fetch_by_starrating'
+                      'fetch_by_starrating',
+                      'ezsr_structured_data'
                       );
     }
 
@@ -52,7 +50,10 @@ class ezsrTemplateOperators
                                               'default' => 0 )),
                       'fetch_by_starrating' => array( 'params' => array( 'type' => 'array',
                                               'required' => false,
-                                              'default' => array() ))
+                                              'default' => array() )),
+                      'ezsr_structured_data' => array( 'attribute' => array( 'type' => 'object',
+                                              'required' => true,
+                                              'default' => null ))
         );
                                               
     }
@@ -72,6 +73,11 @@ class ezsrTemplateOperators
             case 'fetch_by_starrating':
             {
                 $ret = ezsrRatingObject::fetchNodeByRating( $namedParameters['params'] );
+            } break;
+            case 'ezsr_structured_data':
+            {
+                // JSON-LD of the rating, or '' (see classes/ezsrstructureddata.php and ezstarrating.ini [StructuredData])
+                $ret = ezsrStructuredData::forAttribute( $namedParameters['attribute'] );
             } break;
         }
         $operatorValue = $ret;

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE TS>
-<TS version="2.0">
+<TS version="2.0" language="fr_FR">
 <context>
     <name>design/admin/popupmenu</name>
     <message>
@@ -12,7 +12,7 @@
     <name>extension/ezmultiupload</name>
     <message>
         <source>Multiupload</source>
-        <translation>Multi-téléchargement</translation>
+        <translation>Chargement multiple</translation>
     </message>
     <message>
         <source>Error</source>
@@ -20,7 +20,7 @@
     </message>
     <message>
         <source>The files are uploaded to</source>
-        <translation>Les fichiers sont téléchargés vers</translation>
+        <translation>Les fichiers sont chargés vers</translation>
     </message>
     <message>
         <source>Select files</source>
@@ -40,7 +40,7 @@
     </message>
     <message>
         <source>Thumbnail created.</source>
-        <translation>Vignette créé.</translation>
+        <translation>Vignette créée.</translation>
     </message>
     <message>
         <source>Starting...</source>
@@ -60,11 +60,67 @@
     </message>
     <message>
         <source>Could not load flash(or not loaded yet), this is needed for multiupload!</source>
-        <translation>Impossible de charger Flash (ou pas encore chargé), c&apos;est un pré-requis au téléchargement multiple !</translation>
+        <translation>Impossible de charger Flash (ou pas encore chargé), c&apos;est un pré-requis au chargement multiple !</translation>
     </message>
     <message>
         <source>Javascript has been disabled, this is needed for multiupload!</source>
-        <translation>JavaScript est désactivé, c&apos;est un pré-requis au téléchargement multiple !</translation>
+        <translation>JavaScript est désactivé, c&apos;est un pré-requis au chargement multiple !</translation>
+    </message>
+    <message>
+        <source>Quick locations</source>
+        <translation>Emplacements rapides</translation>
+    </message>
+    <message>
+        <source>(contains the target location)</source>
+        <translation>(contient l&apos;emplacement cible)</translation>
+    </message>
+    <message>
+        <source>Choose another location in %name</source>
+        <translation>Choisir un autre emplacement dans %name</translation>
+    </message>
+    <message>
+        <source>More...</source>
+        <translation>Plus...</translation>
+    </message>
+    <message>
+        <source>Images</source>
+        <translation>Images</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>Fichiers</translation>
+    </message>
+    <message>
+        <source>or drop them here</source>
+        <translation>ou déposez-les ici</translation>
+    </message>
+    <message>
+        <source>Cancel the upload of %name</source>
+        <translation>Annuler le transfert de %name</translation>
+    </message>
+    <message>
+        <source>Waiting</source>
+        <translation>En attente</translation>
+    </message>
+    <message>
+        <source>Uploading</source>
+        <translation>Transfert en cours</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Terminé</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Échec</translation>
+    </message>
+    <message>
+        <source>Canceled</source>
+        <translation>Annulé</translation>
+    </message>
+    <message>
+        <source>Invalid JSON data</source>
+        <translation>Données JSON non valides</translation>
     </message>
 </context>
 </TS>

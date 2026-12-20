@@ -7,6 +7,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ Publish Website Interface
 // SOFTWARE RELEASE: 1.4-0
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -155,7 +156,7 @@ class eZPageData
                 {
                    $currentNodeId = (int) $moduleResult['node_id'];
                 }
-                else if ( isset( $moduleResult['path'][count( $moduleResult['path'] ) - 1]['node_id'] ) )
+                else if ( isset( $moduleResult['path'] ) && is_array( $moduleResult['path'] ) && isset( $moduleResult['path'][count( $moduleResult['path'] ) - 1]['node_id'] ) )
                 {
                    $currentNodeId = (int) $moduleResult['path'][count( $moduleResult['path'] ) - 1]['node_id'];
                 }
@@ -172,7 +173,7 @@ class eZPageData
                 $pageData['node_id']             = $currentNodeId;
                 $pageData['is_edit']             = false;
                 $pageData['page_root_depth']     = 0;
-                $pageData['page_depth']          = count( $moduleResult['path'] );
+                $pageData['page_depth']          = ( isset( $moduleResult['path'] ) && is_array( $moduleResult['path'] ) ) ? count( $moduleResult['path'] ) : 0;
                 $pageData['root_node']           = (int) $contentIni->variable( 'NodeSettings', 'RootNode' );
                 $pageData['canonical_url']       = false;
                 $pageData['canonical_language_url'] = false;

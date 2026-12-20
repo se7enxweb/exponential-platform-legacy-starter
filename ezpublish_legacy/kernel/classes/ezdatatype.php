@@ -2,6 +2,7 @@
 /**
  * File containing the eZDataType class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -163,12 +164,50 @@ class eZDataType
             if ( !isset( $GLOBALS["eZDataTypeObjects"][$dataTypeString] ) ||
                  get_class( $GLOBALS["eZDataTypeObjects"][$dataTypeString] ) != $className )
             {
-                $GLOBALS["eZDataTypeObjects"][$dataTypeString] = new $className();
+                $GLOBALS["eZDataTypeObjects"][$dataTypeString] = self::instantiate( $className );
             }
             return $GLOBALS["eZDataTypeObjects"][$dataTypeString];
         }
 
         return null;
+    }
+
+    /**
+     * Creates the datatype object of class \a $className.
+     *
+     * A datatype written for PHP 4 and 5 has its constructor as a method named after its class
+     * (function MyDatatypeType() { $this->eZDataType( ... ); }). PHP 8 no longer calls such a
+     * method as the constructor, so "new" would run eZDataType::__construct() without arguments
+     * and fail. Such a class is created without a constructor and its old style constructor is
+     * called instead, which is exactly what PHP 5 did. Every other class is created with "new".
+     *
+     * @param string $className
+     * @return eZDataType
+     */
+    protected static function instantiate( $className )
+    {
+        $class = new ReflectionClass( $className );
+        $constructor = $class->getConstructor();
+        if ( $constructor && $constructor->getDeclaringClass()->getName() === 'eZDataType' )
+        {
+            // Look for an old style constructor from the class itself up to (not including) eZDataType
+            for ( $current = $class; $current && $current->getName() !== 'eZDataType'; $current = $current->getParentClass() )
+            {
+                $name = $current->getShortName();
+                if ( $current->hasMethod( $name ) )
+                {
+                    $method = $current->getMethod( $name );
+                    if ( !$method->isStatic() && $method->getNumberOfRequiredParameters() == 0 &&
+                         strcasecmp( $method->getDeclaringClass()->getName(), $current->getName() ) == 0 )
+                    {
+                        $object = $class->newInstanceWithoutConstructor();
+                        $method->invoke( $object );
+                        return $object;
+                    }
+                }
+            }
+        }
+        return new $className();
     }
 
     /*!
@@ -231,7 +270,7 @@ class eZDataType
     */
     function attributes()
     {
-        return array_keys( $this->Attributes );
+        return array_merge( array_keys( $this->Attributes ), array( 'is_encryptable' ) );
     }
 
     /*!
@@ -239,7 +278,7 @@ class eZDataType
     */
     function hasAttribute( $attr )
     {
-        return isset( $this->Attributes[$attr] );
+        return isset( $this->Attributes[$attr] ) || $attr === 'is_encryptable';
     }
 
     /*!
@@ -250,6 +289,11 @@ class eZDataType
         if ( isset( $this->Attributes[$attr] ) )
         {
             return $this->Attributes[$attr];
+        }
+        // whether the class edit offers the "Encrypt" checkbox (expEncryption)
+        if ( $attr === 'is_encryptable' )
+        {
+            return $this->isEncryptionSupported();
         }
 
         eZDebug::writeError( "Attribute '$attr' does not exist", __METHOD__ );
@@ -1124,6 +1168,101 @@ class eZDataType
     {
         return '';
     }
+    /**
+     * Whether values of this datatype can be stored encrypted (expEncryption, the "Encrypt" checkbox of the class
+     * edit). By default: the datatypes listed in encryption.ini [ContentSettings] StringBackedDatatypes[], which keep a
+     * plain string in data_text, need no code of their own. A datatype that keeps its value elsewhere returns true
+     * and overrides encryptedStorageFields(), encryptStoredString() and decryptStoredString().
+     *
+     * @return bool
+     * @since 6.0.15
+     */
+    function isEncryptionSupported()
+    {
+        return class_exists( 'expEncryptionContent' ) && expEncryptionContent::stringBackedDatatype( $this->DataTypeString );
+    }
+
+    /**
+     * The fields of an object attribute that are stored encrypted when its class attribute has "Encrypt" on.
+     *
+     * @param eZContentObjectAttribute $contentObjectAttribute
+     * @return string[]
+     * @since 6.0.15
+     */
+    function encryptedStorageFields( $contentObjectAttribute )
+    {
+        return array( 'data_text' );
+    }
+
+    /**
+     * The stored form of a value: called right before the row is written, with the plain value of a field. Like
+     * toString()/fromString(), a datatype overrides it only when its value needs more than one string.
+     *
+     * @param eZContentObjectAttribute $contentObjectAttribute
+     * @param string $field
+     * @param string $plain
+     * @return string the envelope (expEncryptionEnvelope)
+     * @since 6.0.15
+     */
+    function encryptStoredString( $contentObjectAttribute, $field, $plain )
+    {
+        return expEncryptionContent::encryptValue( $contentObjectAttribute, $field, $plain );
+    }
+
+    /**
+     * The value of a stored envelope for the current user: the plain value, or null when the user may not see it
+     * (encryption/decrypt) or it cannot be decrypted here.
+     *
+     * @param eZContentObjectAttribute $contentObjectAttribute
+     * @param string $field
+     * @param string $stored
+     * @return string|null
+     * @since 6.0.15
+     */
+    function decryptStoredString( $contentObjectAttribute, $field, $stored )
+    {
+        return expEncryptionContent::decryptValue( $contentObjectAttribute, $field, $stored );
+    }
+
+    /**
+     * The sort key of an encrypted value: never the value; the blind index in the search mode blind, else ''.
+     *
+     * @param eZContentObjectAttribute $contentObjectAttribute
+     * @param string $plain
+     * @return string
+     * @since 6.0.15
+     */
+    function encryptionSortKey( $contentObjectAttribute, $plain )
+    {
+        return expEncryptionContent::sortKey( $contentObjectAttribute, $plain );
+    }
+
+    /**
+     * Reads the "Encrypt" settings of a class attribute from the class edit form (kernel class/edit calls it for every
+     * attribute after fetchClassAttributeHTTPInput()). Kept for the class version being edited; storing the class
+     * moves them to the defined version (eZContentClassAttribute::storeVersioned()).
+     *
+     * @param eZHTTPTool $http
+     * @param string $base
+     * @param eZContentClassAttribute $classAttribute
+     * @return bool whether settings were posted for the attribute
+     * @since 6.0.15
+     */
+    function fetchClassAttributeEncryptionHTTPInput( $http, $base, $classAttribute )
+    {
+        $id = $classAttribute->attribute( 'id' );
+        $exists = $http->hasPostVariable( 'ContentAttribute_exp_encrypt_exists' ) ? (array)$http->postVariable( 'ContentAttribute_exp_encrypt_exists' ) : array();
+        if ( !isset( $exists[$id] ) || !$this->isEncryptionSupported() || !class_exists( 'expEncryptionAttributeSettings' ) )
+            return false;
+        $checked = $http->hasPostVariable( 'ContentAttribute_exp_encrypt_checked' ) ? (array)$http->postVariable( 'ContentAttribute_exp_encrypt_checked' ) : array();
+        $search = $http->hasPostVariable( 'ContentAttribute_exp_encrypt_search' ) ? (array)$http->postVariable( 'ContentAttribute_exp_encrypt_search' ) : array();
+        $settings = expEncryptionAttributeSettings::forClassAttribute( $id, $classAttribute->attribute( 'version' ) );
+        $settings['enabled'] = isset( $checked[$id] );
+        if ( isset( $search[$id] ) )
+            $settings['search'] = (string)$search[$id];
+        return expEncryptionAttributeSettings::store( $id, $classAttribute->attribute( 'version' ), $settings );
+    }
+
     /*!
      \return string representation of an contentobjectattribute data for simplified export
      */
@@ -1243,6 +1382,11 @@ class eZDataType
                     if ( $elements->length !== 0 )
                     {
                         $value = $elements->item( 0 )->textContent;
+                        // serializeContentObjectAttribute() writes no value of a number
+                        // field (an integer or float left empty) as an empty element; it
+                        // is no value again, not the 0 the column would make of ''
+                        if ( $value === '' && ( $attributeName === 'data_int' || $attributeName === 'data_float' ) )
+                            $value = null;
                         $objectAttribute->setAttribute( $attributeName, $value );
                     }
                     else
@@ -1258,9 +1402,27 @@ class eZDataType
         }
         else
         {
-            $objectAttribute->setAttribute( 'data_int', (int)$attributeNode->getElementsByTagName( 'data-int' )->item( 0 )->textContent );
-            $objectAttribute->setAttribute( 'data_float', (float)$attributeNode->getElementsByTagName( 'data-float' )->item( 0 )->textContent );
-            $objectAttribute->setAttribute( 'data_text', $attributeNode->getElementsByTagName( 'data-text' )->item( 0 )->textContent );
+            // A package that leaves one of the three elements out (hand-edited,
+            // produced by another tool, or by an old version) used to end the
+            // whole import with "Attempt to read property textContent on null".
+            // A missing element now leaves that field as it is, and is logged
+            // like a missing element of the object_serialize_map branch above.
+            $fields = array( 'data_int' => 'data-int', 'data_float' => 'data-float', 'data_text' => 'data-text' );
+            foreach ( $fields as $attributeName => $xmlName )
+            {
+                $element = $attributeNode->getElementsByTagName( $xmlName )->item( 0 );
+                if ( $element === null )
+                {
+                    eZDebug::writeError( "The xml element '$xmlName' does not exist for contentobject attribute " . $objectAttribute->attribute( 'id' ), __METHOD__ );
+                    continue;
+                }
+                $value = $element->textContent;
+                if ( $attributeName === 'data_int' )
+                    $value = (int)$value;
+                else if ( $attributeName === 'data_float' )
+                    $value = (float)$value;
+                $objectAttribute->setAttribute( $attributeName, $value );
+            }
         }
     }
 
@@ -1294,15 +1456,33 @@ class eZDataType
         }
     }
 
-    static function loadAndRegisterType( $type )
+    /**
+     * Whether the installation has the datatype $type: registered already, or its file
+     * (<repository>/<type>/<type>type.php) is in one of the datatype directories of content.ini
+     * [DataTypeSettings]. Unlike create(), it writes nothing to the log when the datatype is missing,
+     * so a caller can leave out what needs it, such as a class attribute of a package whose
+     * extension is not installed.
+     *
+     * @param string $type
+     * @return bool
+     */
+    static function isAvailable( $type )
     {
-        $types =& $GLOBALS["eZDataTypes"];
-        if ( isset( $types[$type] ) )
-        {
-            return false;
-        }
+        if ( isset( $GLOBALS["eZDataTypes"][$type] ) )
+            return true;
+        return self::typeIncludeFile( $type, true ) !== false;
+    }
 
-        $baseDirectory = eZExtension::baseDirectory();
+    /**
+     * The file of the datatype $type in the datatype directories of content.ini, or false.
+     *
+     * @param string $type
+     * @param bool $quiet no warning about an extension directory without a datatypes subdirectory
+     * @param array $triedDirectories set to the directories looked in
+     * @return string|false
+     */
+    private static function typeIncludeFile( $type, $quiet = false, &$triedDirectories = null )
+    {
         $contentINI = eZINI::instance( 'content.ini' );
 
         $extensionDirectories = $contentINI->variable( 'DataTypeSettings', 'ExtensionDirectories' );
@@ -1312,31 +1492,43 @@ class eZDataType
 
         foreach ( $extensionDirectories as $extensionDirectory )
         {
-            $extensionPath = $baseDirectory . '/' . $extensionDirectory . '/datatypes';
+            $extensionBase = eZExtension::extensionPath( $extensionDirectory );
+            if ( $extensionBase === false )
+                continue;
+
+            $extensionPath = $extensionBase . '/datatypes';
             $triedDirectories[] = $extensionPath;
             if ( file_exists( $extensionPath ) )
             {
                 $repositoryDirectories[] = $extensionPath;
             }
-            else
+            else if ( !$quiet )
             {
                 eZDebug::writeWarning( "Extension '$extensionDirectory' does not have the subdirectory 'datatypes'\n" .
                                        "Looked for directory '" . $extensionPath . "'\n" .
                                        "Cannot look for datatype '$type' in this extension." );
             }
         }
-        $foundEventType = false;
-        $repositoryDirectories = array_unique( $repositoryDirectories );
-        foreach ( $repositoryDirectories as $repositoryDirectory )
+        foreach ( array_unique( $repositoryDirectories ) as $repositoryDirectory )
         {
             $includeFile = "$repositoryDirectory/$type/" . $type . "type.php";
             if ( file_exists( $includeFile ) )
-            {
-                $foundEventType = true;
-                break;
-            }
+                return $includeFile;
         }
-        if ( !$foundEventType )
+        return false;
+    }
+
+    static function loadAndRegisterType( $type )
+    {
+        $types =& $GLOBALS["eZDataTypes"];
+        if ( isset( $types[$type] ) )
+        {
+            return false;
+        }
+
+        $triedDirectories = array();
+        $includeFile = self::typeIncludeFile( $type, false, $triedDirectories );
+        if ( $includeFile === false )
         {
             eZDebug::writeError( "Datatype not found: '$type', searched in these directories: " . implode( ', ', $triedDirectories ), __METHOD__ );
             return false;
@@ -1430,8 +1622,11 @@ class eZDataType
         $fileName = false;
         foreach ( $activeExtensions as $activeExtension )
         {
-            $extesionFileName = eZExtension::baseDirectory() . '/' . $activeExtension .
-                                '/datatypes/' . $dataTypeString . '/' . $dbaFileName;
+            $extensionPath = eZExtension::extensionPath( $activeExtension );
+            if ( $extensionPath === false )
+                continue;
+
+            $extesionFileName = $extensionPath . '/datatypes/' . $dataTypeString . '/' . $dbaFileName;
             if ( file_exists( $extesionFileName ) )
             {
                 $fileName = $extesionFileName;
@@ -1482,11 +1677,9 @@ class eZDataType
                     }
                 }
             }
+            // File exists but is empty or has no data rows — treat as success (nothing to import).
         }
-        else
-        {
-            $result = false;
-        }
+        // No DBA file for this datatype — nothing to import, return true (success).
         return $result;
     }
 
