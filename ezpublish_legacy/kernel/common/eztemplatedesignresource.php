@@ -2,6 +2,7 @@
 /**
  * File containing the eZTemplateDesignResource class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -26,6 +27,15 @@ class eZTemplateDesignResource extends eZTemplateFileResource
      * @var $overrideArrayCache null|array
      */
     protected static $overrideArrayCache = null;
+
+    /**
+     * Contains in memory cache of source lookup by resolved match file path.
+     *
+     * @static
+     * @protected
+     * @var $sourceByMatchFileCache null|array
+     */
+    protected static $sourceByMatchFileCache = null;
 
     /**
      * Constructor
@@ -282,7 +292,9 @@ class eZTemplateDesignResource extends eZTemplateFileResource
 
             if ( $overrideCacheFile )
             {
-                include_once( $overrideCacheFile );
+                // Not include_once: the file only sets the global, and a persistent
+                // worker clears globals per request but never re-includes a file.
+                include( $overrideCacheFile );
             }
         }
 
@@ -309,71 +321,11 @@ class eZTemplateDesignResource extends eZTemplateFileResource
 
             $matchFile = $matchFileArray[$template];
 
-            if ( isset( $matchFile['custom_match'] ) )
-            {
-                $matchFound = false;
-                foreach ( $matchFile['custom_match'] as $customMatch )
-                {
-                    $matchOverride = true;
-                    if ( count( $customMatch['conditions'] ) > 0 )
-                    {
-                        foreach ( array_keys( $customMatch['conditions'] ) as $conditionKey )
-                        {
-                            // Create special substring match for subtree override
-                            if ( $conditionKey == 'url_alias' )
-                            {
-                                if ( strpos( $matchKeys['url_alias'], $customMatch['conditions'][$conditionKey] ) === 0 )
-                                {
-                                }
-                                else
-                                {
-                                    $matchOverride = false;
-                                }
-                            }
-                            else if ( isset( $matchKeys[$conditionKey] ) and
-                                      isset( $customMatch['conditions'][$conditionKey] ) )
-                            {
-                                if ( is_array( $matchKeys[$conditionKey] ) )
-                                {
-                                    if ( !in_array( $customMatch['conditions'][$conditionKey], $matchKeys[$conditionKey] ) )
-                                    {
-                                        $matchOverride = false;
-                                    }
-                                }
-                                else if ( $matchKeys[$conditionKey] != $customMatch['conditions'][$conditionKey] )
-                                {
-                                    $matchOverride = false;
-                                }
-                            }
-                            else
-                            {
-                                $matchOverride = false;
-                            }
-                        }
-                        if ( $matchOverride == true )
-                        {
-                            $match['file'] = $customMatch['match_file'];
-                            $matchFound = true;
-                            break;
-                        }
-                        else
-                        {
-                        }
-                    }
-                    else
-                    {
-                        // Default match without conditions
-                        $match['file'] = $customMatch['match_file'];
-                        $matchFound = true;
-                    }
-                }
-                if ( !$matchFound )
-                    $match['file'] = $matchFile['base_dir'] . $matchFile['template'];
-            }
+            $customMatch = isset( $matchFile['custom_match'] ) ? self::matchingOverride( $matchFile['custom_match'], $matchKeys ) : null;
+            if ( $customMatch !== null )
+                $match['file'] = $customMatch['match_file'];
             else
-            {
                 $match['file'] = $matchFile['base_dir'] . $matchFile['template'];
-            }
         }
         eZDebug::accumulatorStop( 'override_cache' );
         if ( isset( $match ) )
@@ -391,6 +343,7 @@ class eZTemplateDesignResource extends eZTemplateFileResource
             $tpl->setVariable( 'used', $usedKeys, 'DesignKeys' );
             $tpl->setVariable( 'matched', $matchedKeys, 'DesignKeys' );
             $resourceData['template-filename'] = $file;
+            $resourceData['template-source'] = $path;
             $result = eZTemplateFileResource::handleResourceData( $tpl, $this, $resourceData, $method, $extraParameters );
         }
         else
@@ -399,6 +352,63 @@ class eZTemplateDesignResource extends eZTemplateFileResource
         }
         $this->Keys = array_pop( $this->KeyStack );
         return $result;
+    }
+
+    /**
+     * The override of a template that the keys of a request select, as handleResource() picks it: the first rule
+     * (override.ini, in Priority order) whose Match conditions all hold; else the last rule without conditions; else
+     * none. The compiled override cache (createOverrideCache()) answers the same.
+     *
+     * @param array $customMatches the custom_match list of an entry of overrideArray()
+     * @param array $matchKeys key => value, as keys() gives them (a list value matches when it contains the condition)
+     * @return array|null the custom_match entry (conditions, match_file, match_file_raw, override_name), or null for
+     *                    the template itself
+     */
+    static function matchingOverride( array $customMatches, array $matchKeys )
+    {
+        $default = null;
+        foreach ( $customMatches as $customMatch )
+        {
+            if ( empty( $customMatch['conditions'] ) || !is_array( $customMatch['conditions'] ) )
+            {
+                // a rule without conditions replaces the template, unless a rule with conditions matches
+                $default = $customMatch;
+                continue;
+            }
+            if ( self::overrideConditionsMatch( $customMatch['conditions'], $matchKeys ) )
+                return $customMatch;
+        }
+        return $default;
+    }
+
+    /**
+     * @param array $conditions the Match[] conditions of an override rule, key => value
+     * @param array $matchKeys key => value
+     * @return bool every condition holds: url_alias is a prefix match (a subtree), a list key contains the value,
+     *              any other key equals it; a key the request does not have fails
+     */
+    static function overrideConditionsMatch( array $conditions, array $matchKeys )
+    {
+        foreach ( $conditions as $conditionKey => $conditionValue )
+        {
+            if ( !isset( $matchKeys[$conditionKey] ) )
+                return false;
+            if ( $conditionKey == 'url_alias' )
+            {
+                if ( strpos( (string)$matchKeys['url_alias'], (string)$conditionValue ) !== 0 )
+                    return false;
+            }
+            else if ( is_array( $matchKeys[$conditionKey] ) )
+            {
+                if ( !in_array( $conditionValue, $matchKeys[$conditionKey] ) )
+                    return false;
+            }
+            else if ( $matchKeys[$conditionKey] != $conditionValue )
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     /*!
@@ -552,7 +562,7 @@ class eZTemplateDesignResource extends eZTemplateFileResource
             {
                 if ( $useOverrideCache )
                 {
-                    eZDebug::writeError( "Could not write template override cache file, check permissions in $cacheDir/override/.\nRunning eZ Publish without this cache will have a performance impact.", __METHOD__ );
+                    eZDebug::writeError( "Could not write template override cache file, check permissions in $cacheDir/override/.\nRunning Exponential without this cache will have a performance impact.", __METHOD__ );
                 }
                 $eZTemplateOverrideCacheNoPermission = 'nocache';
                 $overrideCacheFile = false;
@@ -602,7 +612,8 @@ class eZTemplateDesignResource extends eZTemplateFileResource
             else
             {
                 $overrideINI = eZINI::instance( 'override.ini' );
-                $siteAccess = $GLOBALS['eZCurrentAccess']['name'];
+                // none in a script that runs without a siteaccess
+                $siteAccess = $GLOBALS['eZCurrentAccess']['name'] ?? '';
                 $keys[] = "siteaccess/$siteAccess";
             }
 
@@ -636,11 +647,14 @@ class eZTemplateDesignResource extends eZTemplateFileResource
     /*!
      \static
      \return An array containing the names of the design extensions that are
-             currently active
+             currently active, or those of \a $siteAccess when one is given.
+             findDesignBase() reads the site.ini of that siteaccess, so its
+             design.ini (with its siteaccess and access extension settings)
+             must come from the same siteaccess
     */
-    static function designExtensions()
+    static function designExtensions( $siteAccess = false )
     {
-        $designINI = eZINI::instance( 'design.ini' );
+        $designINI = $siteAccess ? eZSiteAccess::getIni( $siteAccess, 'design.ini' ) : eZINI::instance( 'design.ini' );
         $extensions = $designINI->variable( 'ExtensionSettings', 'DesignExtensions' );
         return array_reverse( $extensions );
     }
@@ -651,6 +665,11 @@ class eZTemplateDesignResource extends eZTemplateFileResource
     */
     static function allDesignBases( $siteAccess = false )
     {
+        // No siteaccess (null or empty, as a session variable that was never set) is the current one
+        if ( $siteAccess === null || $siteAccess === '' )
+        {
+            $siteAccess = false;
+        }
         // in memory caching
         if ( $siteAccess )
         {
@@ -676,14 +695,7 @@ class eZTemplateDesignResource extends eZTemplateFileResource
 
         if ( eZINI::instance( 'site.ini' )->variable( 'DesignSettings', 'DesignLocationCache' ) === 'enabled' )
         {
-            // Using current SA if none given
-            $siteAccessName = $siteAccess !== false ? $siteAccess : $GLOBALS['eZCurrentAccess']['name'];
-
-            $cachePath = eZSys::cacheDirectory()
-                         . '/'
-                         . self::DESIGN_BASE_CACHE_NAME
-                         . md5( $siteAccessName )
-                         . '.php';
+            $cachePath = self::designBaseCachePath( $siteAccess );
 
             $clusterFileHandler = eZClusterFileHandler::instance( $cachePath );
 
@@ -719,6 +731,26 @@ class eZTemplateDesignResource extends eZTemplateFileResource
     }
 
     /**
+     * The file the design base list of a siteaccess is cached in (DesignLocationCache=enabled).
+     *
+     * A script without a siteaccess has no current access: its cache is the one of no siteaccess, as findDesignBase()
+     * reads the settings it has. The current siteaccess with a signed-in user's interface choice (expUISwitch: another
+     * design) has a design list of its own, so a cache of its own; without a choice the name stays as it was. A
+     * siteaccess asked for by name is read from its settings on disk, never switched.
+     *
+     * @param string|false $siteAccess false for the current siteaccess
+     * @return string
+     */
+    static function designBaseCachePath( $siteAccess = false )
+    {
+        $siteAccessName = $siteAccess ? (string)$siteAccess : ( $GLOBALS['eZCurrentAccess']['name'] ?? '' );
+        if ( !$siteAccess && !empty( $GLOBALS['expUISwitchVariantKey'] ) )
+            $siteAccessName .= '-' . $GLOBALS['expUISwitchVariantKey'];
+
+        return eZSys::cacheDirectory() . '/' . self::DESIGN_BASE_CACHE_NAME . md5( $siteAccessName ) . '.php';
+    }
+
+    /**
      * Find the location on design bases on the disk
      *
      * @param $ini an eZINI object
@@ -749,15 +781,19 @@ class eZTemplateDesignResource extends eZTemplateFileResource
         $siteDesignList   = array_unique( $siteDesignList );
 
         $designBaseList     = array();
-        $extensionDirectory = eZExtension::baseDirectory();
         $designStartPath    = eZTemplateDesignResource::designStartPath();
-        $extensions         = eZTemplateDesignResource::designExtensions();
+        $extensions         = eZTemplateDesignResource::designExtensions( $siteAccess );
 
         foreach ( $siteDesignList as $design )
         {
             foreach ( $extensions as $extension )
             {
-                $path = "$extensionDirectory/$extension/$designStartPath/$design";
+                $extension = eZExtension::extensionName( $extension );
+                $extensionPath = eZExtension::extensionPath( $extension );
+                if ( $extensionPath === false )
+                    continue;
+
+                $path = "$extensionPath/$designStartPath/$design";
                 if ( file_exists( $path ) )
                 {
                     $designBaseList[] = $path;
@@ -825,8 +861,63 @@ class eZTemplateDesignResource extends eZTemplateFileResource
      * @static
      * @return array
      */
+    /**
+     * Returns the original template source path for a resolved match file.
+     * @param string $matchFile
+     * @return string|false
+     */
+    static function sourceForMatchFile( $matchFile )
+    {
+        if ( self::$sourceByMatchFileCache === null )
+        {
+            eZTemplateDesignResource::overrideArray();
+        }
+        $bestSource = false;
+        if ( is_array( self::$sourceByMatchFileCache ) )
+        {
+            if ( isset( self::$sourceByMatchFileCache[$matchFile] ) )
+            {
+                $bestSource = self::$sourceByMatchFileCache[$matchFile];
+            }
+            foreach ( self::$sourceByMatchFileCache as $candidate => $source )
+            {
+                if ( substr( $matchFile, -strlen( $candidate ) ) === $candidate )
+                {
+                    if ( strpos( $matchFile, $source ) === false )
+                    {
+                        return $source;
+                    }
+                    if ( $bestSource === false )
+                    {
+                        $bestSource = $source;
+                    }
+                }
+            }
+        }
+        if ( $bestSource !== false )
+        {
+            return $bestSource;
+        }
+        if ( preg_match( '#/templates/content/views/([^/]+)/[^/]+\.tpl$#', $matchFile, $matches ) )
+        {
+            $view = $matches[1];
+            $matchFileArray = eZTemplateDesignResource::overrideArray();
+            $sourceKey = "/node/view/{$view}.tpl";
+            if ( isset( $matchFileArray[$sourceKey] ) )
+            {
+                return ltrim( $sourceKey, '/' );
+            }
+        }
+        return false;
+    }
+
     static function overrideArray( $siteAccess = false )
     {
+        // No siteaccess (null or empty) is the current one, with its cache
+        if ( $siteAccess === null || $siteAccess === '' )
+        {
+            $siteAccess = false;
+        }
 
         if ( $siteAccess === false and self::$overrideArrayCache !== null )
         {
@@ -872,6 +963,23 @@ class eZTemplateDesignResource extends eZTemplateFileResource
             $overrideSettingGroups = array_merge( $overrideSettingGroups, $GLOBALS['eZDesignOverrides'] );
         }
 
+        // Sort by Priority when present. Lower values are evaluated first.
+        $priorityMap = array();
+        foreach ( $overrideSettingGroups as $overrideName => $overrideSetting )
+        {
+            $priorityMap[$overrideName] = isset( $overrideSetting['Priority'] ) && $overrideSetting['Priority'] !== ''
+                ? (int)$overrideSetting['Priority']
+                : PHP_INT_MAX;
+        }
+        asort( $priorityMap, SORT_NUMERIC );
+
+        $sortedOverrideSettingGroups = array();
+        foreach ( array_keys( $priorityMap ) as $overrideName )
+        {
+            $sortedOverrideSettingGroups[$overrideName] = $overrideSettingGroups[$overrideName];
+        }
+        $overrideSettingGroups = $sortedOverrideSettingGroups;
+
         foreach ( $overrideSettingGroups as $overrideName => $overrideSetting )
         {
             if( !isset( $overrideSetting['Source'] ) )
@@ -894,8 +1002,10 @@ class eZTemplateDesignResource extends eZTemplateFileResource
             // if ( $overrideMatchFilePath )
             // {
             $customMatchArray = array();
-            $customMatchArray['conditions'] = isset( $overrideSetting['Match'] ) ? $overrideSetting['Match'] : null;
+            // A rule without Match conditions is a default match: an empty list, never null
+            $customMatchArray['conditions'] = isset( $overrideSetting['Match'] ) && is_array( $overrideSetting['Match'] ) ? $overrideSetting['Match'] : array();
             $customMatchArray['match_file'] = $overrideMatchFilePath;
+            $customMatchArray['match_file_raw'] = $overrideMatchFile;
             $customMatchArray['override_name'] = $overrideName;
 
             $matchFileArray[$overrideSource]['custom_match'][] = $customMatchArray;
@@ -923,6 +1033,36 @@ class eZTemplateDesignResource extends eZTemplateFileResource
         {
             self::$overrideArrayCache = $matchFileArray;
         }
+        else
+        {
+            // Another siteaccess's list (the Design pages read it): the current request keeps its own
+            // source-by-match-file map, which the template path comments of every later template use
+            return $matchFileArray;
+        }
+
+        self::$sourceByMatchFileCache = array();
+        foreach ( $matchFileArray as $source => $matchInfo )
+        {
+            $source = ltrim( $source, '/' );
+            if ( isset( $matchInfo['base_dir'] ) and isset( $matchInfo['template'] ) )
+            {
+                self::$sourceByMatchFileCache[$matchInfo['base_dir'] . $matchInfo['template']] = $source;
+            }
+            if ( isset( $matchInfo['custom_match'] ) and is_array( $matchInfo['custom_match'] ) )
+            {
+                foreach ( $matchInfo['custom_match'] as $customMatch )
+                {
+                    if ( isset( $customMatch['match_file'] ) )
+                    {
+                        self::$sourceByMatchFileCache[$customMatch['match_file']] = $source;
+                    }
+                    if ( isset( $customMatch['match_file_raw'] ) )
+                    {
+                        self::$sourceByMatchFileCache[$customMatch['match_file_raw']] = $source;
+                    }
+                }
+            }
+        }
 
         return $matchFileArray;
     }
@@ -936,6 +1076,7 @@ class eZTemplateDesignResource extends eZTemplateFileResource
     static public function clearInMemoryOverrideArray( )
     {
         self::$overrideArrayCache = null;
+        self::$sourceByMatchFileCache = null;
         unset( $GLOBALS['eZOverrideTemplateCacheMap'] );
     }
 
@@ -959,6 +1100,24 @@ class eZTemplateDesignResource extends eZTemplateFileResource
     function setKeys( $keys )
     {
         $this->mergeKeys( $this->Keys, $keys );
+    }
+
+    /**
+     * Sets one override key. With $override false a key that is already set keeps its value, and $value is
+     * only the default for a key that is not set yet.
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 856a95e240), Copyright (C) Mugo Web, GPL v2
+     *
+     * @param string $key
+     * @param mixed $value
+     * @param bool $override
+     * @return eZTemplateDesignResource
+     */
+    public function setKeyValue( string $key, $value, bool $override = true )
+    {
+        if ( $override || !array_key_exists( $key, $this->Keys ) )
+            $this->Keys[$key] = $value;
+        return $this;
     }
 
     /*!

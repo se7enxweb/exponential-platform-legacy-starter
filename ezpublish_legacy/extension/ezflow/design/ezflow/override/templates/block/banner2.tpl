@@ -1,17 +1,26 @@
-<script type='text/javascript'>
-   var m3_u = (location.protocol=='https:'?'https://openads.ezpublish.no/www/delivery/ajs.php':'http://openads.ezpublish.no/www/delivery/ajs.php');
-   var m3_r = Math.floor(Math.random()*99999999999);
-   if (!document.MAX_used) document.MAX_used = ',';
-   document.write ("<scr"+"ipt type='text/javascript' src='"+m3_u);
-   document.write ("?zoneid=4");
-   document.write ('&amp;cb=' + m3_r);
-   if (document.MAX_used != ',') document.write ("&amp;exclude=" + document.MAX_used);
-   document.write ("&amp;loc=" + escape(window.location));
-   if (document.referrer) document.write ("&amp;referer=" + escape(document.referrer));
-   if (document.context) document.write ("&context=" + escape(document.context));
-   if (document.mmm_fo) document.write ("&amp;mmm_fo=1");
-   document.write ("'><\/scr"+"ipt>");
-</script>
-<noscript>
-<a href='http://openads.ezpublish.no/www/delivery/ck.php?n=ae6d1541&amp;cb=INSERT_RANDOM_NUMBER_HERE' target='_blank'><img src='http://openads.ezpublish.no/www/delivery/avw.php?zoneid=4&amp;cb=INSERT_RANDOM_NUMBER_HERE&amp;n=ae6d1541' border='0' alt='' /></a>
-</noscript>
+{* banner2: a call to action. The block's item (a banner, or any content) gives the title, the text, the image and
+   the link; the block's name is the heading when there is no item. The ad server tag of earlier versions is gone:
+   its server no longer exists. *}
+{def $valid_node = $block.valid_nodes[0]}
+<section class="fx-block fx-block--cta">
+<div class="fx-cta fx-cta--small" data-fx-reveal>
+    <div>
+        <h2 class="fx-cta__title">{cond( $block.name|trim, $block.name, $valid_node.name )|wash}</h2>
+        {if $valid_node}
+        <div class="fx-cta__text">{include uri='design:parts/ezflow/teaser_text.tpl' node=$valid_node}</div>
+        <div class="fx-cta__actions">
+            {if and( is_set( $valid_node.data_map.url ), $valid_node.data_map.url.has_content, eq( $valid_node.data_map.url.data_type_string, 'ezstring' ) )}
+            <a class="fx-btn" href="{$valid_node.data_map.url.content|wash}">{$valid_node.name|wash}</a>
+            {else}
+            <a class="fx-btn" href={$valid_node.url_alias|ezurl}>{$valid_node.name|wash}</a>
+            {/if}
+            <a class="fx-btn fx-btn--light" href="https://doc.exponential.earth">{'Documentation'|i18n( 'design/ezflow/pagelayout' )}</a>
+        </div>
+        {/if}
+    </div>
+    {if and( $valid_node, 2|eq( 1 ) )}
+    <div class="fx-cta__media">{include uri='design:parts/ezflow/teaser_image.tpl' node=$valid_node alias='fx_card'}</div>
+    {/if}
+</div>
+</section>
+{undef $valid_node}

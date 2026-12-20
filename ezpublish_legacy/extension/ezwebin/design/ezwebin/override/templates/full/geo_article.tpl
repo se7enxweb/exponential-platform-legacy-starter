@@ -1,8 +1,6 @@
 {* Geo Article - Full view *}
 
 <div class="border-box">
-<div class="border-tl"><div class="border-tr"><div class="border-tc"></div></div></div>
-<div class="border-ml"><div class="border-mr"><div class="border-mc float-break">
 
     <div class="content-view-full">
         <div class="class-geo-article">
@@ -54,9 +52,12 @@
             {attribute_view_gui attribute=$node.data_map.location width=440}
         </div>
 
+        {* star_rating is optional: an article class without it (and the ezstarrating extension) shows none *}
+        {if is_set( $node.data_map.star_rating )}
         <div class="attribute-star-rating">
             {attribute_view_gui attribute=$node.data_map.star_rating}
         </div>
+        {/if}
 
         {if $node.data_map.tags.content.related_objects}
         <div class="attribute-relatedcontent">
@@ -108,6 +109,4 @@
         </div>
     </div>
 
-</div></div></div>
-<div class="border-bl"><div class="border-br"><div class="border-bc"></div></div></div>
 </div>

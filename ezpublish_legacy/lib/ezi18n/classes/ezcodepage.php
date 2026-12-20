@@ -2,6 +2,7 @@
 /**
  * File containing the eZCodePage class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -18,7 +19,8 @@
 class eZCodePage
 {
     public $ReadExtraMap;
-    const CACHE_CODE_DATE = 1028204478;
+    // A cache file written with another value is built again from the table.
+    const CACHE_CODE_DATE = 1796009178;
     
     /**
      * Initializes the codepage with the charset code $charset_code, and then loads it.
@@ -362,7 +364,7 @@ class eZCodePage
         return $cache;
     }
 
-    function fileModification( $charset_code )
+    static function fileModification( $charset_code )
     {
         $file = eZCodePage::fileName( $charset_code );
         if ( !file_exists( $file ) )
@@ -416,16 +418,13 @@ class eZCodePage
         while ( ( $key = key( $this->UTF8Map ) ) !== null )
         {
             $item = $this->UTF8Map[$key];
-            if ( $item == 0 )
+            if ( $item === "\0" )
             {
-                $php->addCodePiece( "\$utf8map[0] = chr(0);\n" );
+                $php->addCodePiece( "\$utf8map[$key] = chr(0);\n" );
             }
             else
             {
-                $val = str_replace( array( "\\", "'" ),
-                                    array( "\\\\", "\\'" ),
-                                    $item );
-                $php->addVariable( "utf8map[$key]", $val );
+                $php->addVariable( "utf8map[$key]", $item );
             }
             next( $this->UTF8Map );
         }
@@ -472,10 +471,10 @@ class eZCodePage
         if ( file_exists( $filename ) )
         {
             // Store the old umask and set a new one.
-            $oldPermissionSetting = umask( 0 );
+            $oldPermissionSetting = umask( eZFile::creationUmask() );
 
             // Change the permission setting.
-            @chmod( $filename, $permissionArray['file_permission'] );
+            @chmod( $filename, eZFile::fileMode( $permissionArray['file_permission'] ) );
 
             // Restore the old umask.
             umask( $oldPermissionSetting );

@@ -1,6 +1,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ Image Editor extension for eZ Publish
 // SOFTWARE RELEASE: 0.1 (preview only)
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -29,7 +30,7 @@
 
     $.fn.ezie = function() {
         this.each(function() {
-            $(this).click(function() {
+            $(this).on('click', function() {
                 var url = $(this).attr('name');
 
                 if (url.indexOf('ezieEdit[') != 0) {
@@ -37,7 +38,7 @@
                 }
 
                 url = url.substring(9, url.lastIndexOf(']'));
-                e = ezie.gui.eziegui.getInstance();
+                var e = ezie.gui.eziegui.getInstance();
                 // opening ui with the url to call to prepare the image to be
                 // edited
                 e.open(url, this);

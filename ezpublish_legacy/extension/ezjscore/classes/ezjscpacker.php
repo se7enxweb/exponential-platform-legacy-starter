@@ -7,6 +7,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ JSCore extension for eZ Publish
 // SOFTWARE RELEASE: 1.x
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright  (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -52,6 +53,25 @@
 class ezjscPacker
 {
     /**
+     * Per-request caches for getCacheDir() / getWwwDir() / getIndexDir(); null means
+     * "not computed". Static properties rather than function statics, so a persistent
+     * worker resets them between requests and each siteaccess (VarDir, index dir)
+     * gets its own values.
+     */
+    protected static $cachedCacheDir = null;
+    protected static $cachedWwwDir = null;
+    protected static $cachedIndexDir = null;
+
+    /**
+     * md5 of a source file's content, keyed by path, modification time and size (fileContentHash()). Kept across
+     * the requests of a persistent worker: a changed file has another key, so it is read again.
+     */
+    protected static $contentHashes = array();
+
+    /** Entries of $contentHashes at most; the cache starts over when it is full */
+    const CONTENT_HASH_CACHE_SIZE = 4096;
+
+    /**
      * Constructor
      */
     protected function __construct()
@@ -72,29 +92,30 @@ class ezjscPacker
     static function buildJavascriptTag( $scriptFiles, $type = 'text/javascript', $lang = '', $charset = 'utf-8', $packLevel = 2, $indexDirInCacheHash = true )
     {
         $ret = '';
-        $lang = $lang ? ' language="' . $lang . '"' : '';
         $http = eZHTTPTool::instance();
         $useFullUrl = ( isset( $http->UseFullUrl ) && $http->UseFullUrl );
         $packedFiles = ezjscPacker::packFiles( $scriptFiles, 'javascript/', '.js', $packLevel, $indexDirInCacheHash );
-        if ( $charset )
-            $charset = " charset=\"$charset\"";
         foreach ( $packedFiles as $packedFile )
         {
             // Is this a js file or js content?
-            if ( isset( $packedFile[4] ) &&
-               ( strpos( $packedFile, 'http://' ) === 0 ||
-                 strpos( $packedFile, 'https://' ) === 0 ||
-                 strripos( $packedFile, '.js' ) === ( strlen( $packedFile ) -3 ) ) )
+            if ( self::isFileURL( $packedFile, '.js' ) )
             {
                 if ( $useFullUrl )
                 {
                     $packedFile = $http->createRedirectUrl( $packedFile, array( 'pre_url' => false ) );
                 }
-                $ret .= "<script$lang type=\"$type\" src=\"$packedFile\"$charset></script>\r\n";
+                $ret .= "<script src=\"$packedFile\"></script>\r\n";
             }
-            else
+            else if ( $packedFile )
             {
-                $ret .=  $packedFile ? "<script$lang type=\"$type\">\r\n$packedFile\r\n</script>\r\n" : '';
+                // Generated content (a server function with packing off, or one that is never cached) as a file of its
+                // own: a page under a Content Security Policy without 'unsafe-inline' runs no inline script
+                $url = self::generatedContentURL( $packedFile, '.js' );
+                if ( $url !== false && $useFullUrl )
+                {
+                    $url = $http->createRedirectUrl( $url, array( 'pre_url' => false ) );
+                }
+                $ret .= $url !== false ? "<script src=\"$url\"></script>\r\n" : "<script>\r\n$packedFile\r\n</script>\r\n";
             }
         }
         return $ret;
@@ -121,23 +142,71 @@ class ezjscPacker
         foreach ( $packedFiles as $packedFile )
         {
             // Is this a css file or css content?
-            if ( isset( $packedFile[5] ) &&
-               ( strpos( $packedFile, 'http://' ) === 0 ||
-                 strpos( $packedFile, 'https://' ) === 0 ||
-                 strripos( $packedFile, '.css' ) === ( strlen( $packedFile ) -4 ) ) )
+            if ( self::isFileURL( $packedFile, '.css' ) )
             {
                 if ( $useFullUrl )
                 {
                     $packedFile = $http->createRedirectUrl( $packedFile, array( 'pre_url' => false ) );
                 }
-                $ret .= "<link rel=\"$rel\" type=\"$type\" href=\"$packedFile\"$media />\r\n";
+                $ret .= "<link rel=\"$rel\" href=\"$packedFile\"$media>\r\n";
             }
-            else
+            else if ( $packedFile )
             {
-                $ret .= $packedFile ? "<style type=\"$type\"$media>\r\n$packedFile\r\n</style>\r\n" : '';
+                // Generated content as a file of its own, as for scripts: no <style> element under style-src 'self'
+                $url = self::generatedContentURL( $packedFile, '.css' );
+                if ( $url !== false && $useFullUrl )
+                {
+                    $url = $http->createRedirectUrl( $url, array( 'pre_url' => false ) );
+                }
+                $ret .= $url !== false ? "<link rel=\"$rel\" href=\"$url\"$media>\r\n" : "<style$media>\r\n$packedFile\r\n</style>\r\n";
             }
         }
         return $ret;
+    }
+
+    /**
+     * The URL of a file that holds generated content (the output of a server function such as ezjsc::jqueryio, which
+     * was written inline into the page before), so that a page under a Content Security Policy without
+     * 'unsafe-inline' (script-src 'self', style-src 'self') can use it. The file is named after the content's hash, in
+     * the packer's cache directory beside the packed files, and written once; the same content gives the same URL.
+     *
+     * @param string $content
+     * @param string $extension '.js' or '.css'
+     * @return string|false the URL (HTML-escaped, as the packed files' URLs), false when the file cannot be stored
+     */
+    static function generatedContentURL( $content, $extension )
+    {
+        if ( !is_string( $content ) || $content === '' )
+            return false;
+        $isCSS = $extension === '.css';
+        $path = self::getCacheDir() . ( $isCSS ? 'stylesheets/' : 'javascript/' ) . 'generated_' . md5( $content ) . ( $isCSS ? '.css' : '.js' );
+        $handler = eZClusterFileHandler::instance( $path );
+        if ( !$handler->fileExists( $path ) )
+        {
+            $handler->fileStoreContents( $path, $content, 'ezjscore', $isCSS ? 'text/css' : 'text/javascript' );
+            if ( !$handler->fileExists( $path ) )
+                return false;
+        }
+        $customHosts = eZINI::instance( 'ezjscore.ini' )->variable( 'Packer', 'CustomHosts' );
+        $host = is_array( $customHosts ) && isset( $customHosts[$isCSS ? '.css' : '.js'] ) ? $customHosts[$isCSS ? '.css' : '.js'] : '';
+        return $host . htmlspecialchars( self::getWwwDir(), ENT_COMPAT, 'UTF-8' ) . $path;
+    }
+
+    /**
+     * Whether an entry of packFiles() is the URL of a file (an http(s) URL, or a path ending in $extension) rather
+     * than generated content to write inline.
+     *
+     * @param string $entry
+     * @param string $extension '.js' or '.css'
+     * @return bool
+     */
+    static function isFileURL( $entry, $extension )
+    {
+        if ( !is_string( $entry ) || !isset( $entry[strlen( $extension ) + 1] ) )
+            return false;
+        if ( strpos( $entry, 'http://' ) === 0 || strpos( $entry, 'https://' ) === 0 )
+            return true;
+        return (bool) preg_match( '/' . preg_quote( $extension, '/' ) . '$/i', $entry );
     }
 
     /**
@@ -169,34 +238,31 @@ class ezjscPacker
     // static :: gets the cache dir
     protected static function getCacheDir()
     {
-        static $cacheDir = null;
-        if ( $cacheDir === null )
+        if ( self::$cachedCacheDir === null )
         {
-            $cacheDir = eZSys::cacheDirectory() . '/public/';
+            self::$cachedCacheDir = eZSys::cacheDirectory() . '/public/';
         }
-        return $cacheDir;
+        return self::$cachedCacheDir;
     }
 
     // static :: gets the www dir
     protected static function getWwwDir()
     {
-        static $wwwDir = null;
-        if ( $wwwDir === null )
+        if ( self::$cachedWwwDir === null )
         {
-            $wwwDir = eZSys::wwwDir() . '/';
+            self::$cachedWwwDir = eZSys::wwwDir() . '/';
         }
-        return $wwwDir;
+        return self::$cachedWwwDir;
     }
 
     // static :: gets the index dir (including index.php and siteaccess name if that is part of url)
     protected static function getIndexDir()
     {
-        static $indexDir = null;
-        if ( $indexDir === null )
+        if ( self::$cachedIndexDir === null )
         {
-            $indexDir = eZSys::indexDir() . '/';
+            self::$cachedIndexDir = eZSys::indexDir() . '/';
         }
-        return $indexDir;
+        return self::$cachedIndexDir;
     }
 
     /**
@@ -238,6 +304,7 @@ class ezjscPacker
             'cache_hash'     => '',
             'cache_path'     => '',
             'last_modified'  => 0,
+            'content_hash'   => '',
             'file_extension' => $fileExtension,
             'file_post_name' => $filePostName,
             'pack_level'     => $packLevel,
@@ -312,6 +379,7 @@ class ezjscPacker
                 {
                     $data['locale'][]    = $server;
                     $data['cache_name'] .= $file . '_';
+                    $data['content_hash'] .= self::generatorHash( $server, $fileTime ) . '_';
                 }
                 $data['last_modified'] = max( $data['last_modified'], $fileTime );
                 continue;
@@ -361,7 +429,7 @@ class ezjscPacker
                     eZDebug::writeWarning( "Could not find: $file", __METHOD__ );
                     continue;
                 }
-                $file = htmlspecialchars( $match['path'] );
+                $file = htmlspecialchars( $match['path'], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
                 $fileTime = file_exists( $file ) ? filemtime( $file ): false;
                 $wwwFile  = $data['www_dir'] . $file;
             }
@@ -375,8 +443,13 @@ class ezjscPacker
             // Calculate last modified time and store in arrays
             $data['last_modified'] = max( $data['last_modified'], $fileTime );
             $data['locale'][]      = $file;
+            // The unpacked URL (packing off, as with DevelopmentMode) is the file's own address, never with a version
+            // query (owner rule: no version query on script and stylesheet links; an old copy is reloaded by hand)
             $data['www'][]         = $wwwFile;
             $data['cache_name']   .= $file . '_';
+            // what the file holds, not when it was written: nodes that serve the same files name the packed file alike
+            $hash = self::fileContentHash( $file );
+            $data['content_hash'] .= ( $hash !== false ? $hash : 't' . $fileTime ) . '_';
         }
 
         if ( $data['pack_level'] === 0 )
@@ -400,8 +473,11 @@ class ezjscPacker
         // See if cahe file exists and if it has expired (only if time is not part of name)
         if ( $ezjscINI->variable( 'Packer', 'AppendLastModifiedTime' ) === 'enabled' )
         {
-            $data['cache_hash'] = md5( $data['cache_name'] . $data['pack_level'] ) . '_' . $data['last_modified'] .
-                $data['file_post_name'] . $data['file_extension'];
+            // The content of the sources, not their newest modification time: two nodes that serve the same files
+            // (a cluster and its web node, after a copy that did not keep the times) give a page the same name, so
+            // a page cached on one never names a file that only the other has.
+            $data['cache_hash'] = self::cacheFileName( $data['cache_name'], $data['pack_level'], $data['content_hash'],
+                $data['file_post_name'] . $data['file_extension'] );
             $data['cache_path'] = $data['cache_dir'] . $subPath . $data['cache_hash'];
             $clusterFileHandler = eZClusterFileHandler::instance( $data['cache_path'] );
             if ( $clusterFileHandler->fileExists( $data['cache_path'] ) )
@@ -482,6 +558,72 @@ class ezjscPacker
 
         self::$log[] = $data;
         return $data['http'];
+    }
+
+    /**
+     * The name of a packed file with ezjscore.ini [Packer] AppendLastModifiedTime=enabled:
+     * <md5 of the source list and pack level>_<first 16 hex digits of the md5 of the sources' content hashes><suffix>.
+     * Pure.
+     *
+     * @param string $cacheName the source list as packFiles() builds it
+     * @param int $packLevel
+     * @param string $contentHash the content hashes of the sources, in order (fileContentHash(), generatorHash())
+     * @param string $suffix post name and extension, e.g. _all.css
+     * @return string
+     */
+    static function cacheFileName( $cacheName, $packLevel, $contentHash, $suffix )
+    {
+        return md5( $cacheName . $packLevel ) . '_' . substr( md5( $contentHash ), 0, 16 ) . $suffix;
+    }
+
+    /**
+     * md5 of a file's content, read once per path, modification time and size (a persistent worker keeps it
+     * between requests).
+     *
+     * @param string $file
+     * @return string|false false when the file cannot be read
+     */
+    static function fileContentHash( $file )
+    {
+        $stat = @stat( $file );
+        if ( $stat === false )
+            return false;
+        $key = $file . '|' . $stat['mtime'] . '|' . $stat['size'];
+        if ( isset( self::$contentHashes[$key] ) )
+            return self::$contentHashes[$key];
+        $hash = @md5_file( $file );
+        if ( $hash === false )
+            return false;
+        if ( count( self::$contentHashes ) >= self::CONTENT_HASH_CACHE_SIZE )
+            self::$contentHashes = array();
+        return self::$contentHashes[$key] = $hash;
+    }
+
+    /**
+     * The part a generator (a server function such as ezjsc::jquery) adds to the content hash. Its cache time is
+     * most often the modification time of its own class file (ezjscServerFunctionsJs::getCacheTime()), which
+     * differs from node to node: then the content of that file stands in for it. Any other cache time is used
+     * as it is.
+     *
+     * @param ezjscServerRouter $server
+     * @param int $cacheTime what $server->getCacheTime() returned
+     * @return string
+     */
+    static function generatorHash( ezjscServerRouter $server, $cacheTime )
+    {
+        $class = strstr( $server->getName(), '::', true );
+        if ( $class !== false && $class !== '' && class_exists( $class ) )
+        {
+            $reflection = new ReflectionClass( $class );
+            $classFile = $reflection->getFileName();
+            if ( $classFile && @filemtime( $classFile ) === $cacheTime )
+            {
+                $hash = self::fileContentHash( $classFile );
+                if ( $hash !== false )
+                    return 'c' . $hash;
+            }
+        }
+        return 't' . $cacheTime;
     }
 
     /**
@@ -614,7 +756,7 @@ class ezjscPacker
             if ( !$file )
                 continue;
             else if ( $stats !== '' )
-                $stats .= '<br />';
+                $stats .= '<br>';
 
             $stats .= "<span class='debuginfo' title='Served directly from external source(not part of cache file)'>{$file}</span>";
         }
@@ -624,7 +766,7 @@ class ezjscPacker
             if ( !$file )
                 continue;
             elseif ( $stats !== '' )
-                $stats .= '<br />';
+                $stats .= '<br>';
 
             if ( $file instanceOf ezjscServerRouter )
                 $stats .= $file->getName();

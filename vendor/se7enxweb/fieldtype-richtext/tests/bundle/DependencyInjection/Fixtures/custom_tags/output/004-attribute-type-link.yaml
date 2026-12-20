@@ -1,0 +1,20 @@
+custom_tags:
+    foo:
+        template: 'MyBundle:FieldType/RichText/tag:foo.html.twig'
+        icon: '/bundles/mybundle/fieldtype/richtext/foo.svg#foo'
+        attributes:
+            bar:
+                type: 'link'
+                required: true
+                default_value: ~
+                label: ~
+        is_inline: false
+        label: ~
+        description: ~
+custom_styles: []
+enabled_attribute_types:
+    - 'number'
+    - 'string'
+    - 'boolean'
+    - 'choice'
+    - 'link'

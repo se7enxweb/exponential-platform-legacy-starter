@@ -2,10 +2,13 @@
 /**
  * File containing DB session handler
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package lib
+ *
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 13ace6c9c8), Copyright (C) Mugo Web, GPL v2
  */
 
 /** DB session handler class
@@ -147,6 +150,12 @@ class ezpSessionHandlerDB extends ezpSessionHandler
         $db->query( "DELETE FROM ezsession WHERE session_key='$escKey'" );
         eZSession::triggerCallback( 'destroy_post', array( $db, $sessionId, $escKey ) );
 
+        // The session of this request (a logout): the browser drops the cookie too
+        if ( $sessionId !== '' && $sessionId === session_id() )
+        {
+            eZSession::expireCookie();
+        }
+
         return true;
     }
 
@@ -276,13 +285,42 @@ class ezpSessionHandlerDB extends ezpSessionHandler
     public function deleteByUserIDs( array $userIDArray )
     {
         // re use destroy to make sure it works with callbacks
-        $db = eZDB::instance();
-        $userINString = $db->generateSQLINStatement( $userIDArray, 'user_id', false, false, 'int' );
-        $rows = $db->arrayQuery( "SELECT session_key FROM ezsession WHERE $userINString" );
+        // any number of users (a bulk removal): asked in IN lists of expDBInList::chunkSize()
+        $rows = expDBInList::rows( eZDB::instance(), 'SELECT session_key FROM ezsession WHERE', $userIDArray, 'user_id' );
+        if ( $rows === false )
+        {
+            eZDebug::writeError( 'The sessions of the users could not be read', __METHOD__ );
+            return;
+        }
         foreach ( $rows as $row )
         {
             $this->destroy( $row['session_key'] );
         }
+    }
+
+    /**
+     * Ends every session of a user except $keepSessionKey, through destroy() so the callbacks run.
+     *
+     * @param int $userID
+     * @param string $keepSessionKey
+     * @return int the number of sessions ended
+     */
+    public function deleteOtherSessionsOfUser( $userID, $keepSessionKey )
+    {
+        $userID = (int)$userID;
+        if ( $userID <= 0 )
+            return 0;
+        $db = eZDB::instance();
+        $rows = $db->arrayQuery( "SELECT session_key FROM ezsession WHERE user_id=$userID" );
+        $ended = 0;
+        foreach ( is_array( $rows ) ? $rows : array() as $row )
+        {
+            if ( (string)$row['session_key'] === (string)$keepSessionKey )
+                continue;
+            $this->destroy( $row['session_key'] );
+            $ended++;
+        }
+        return $ended;
     }
 
     /**

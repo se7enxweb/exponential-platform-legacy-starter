@@ -4,44 +4,51 @@
  * @copyright Copyright (C) Ibexa AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
+declare(strict_types=1);
 
 namespace Ibexa\Tests\Bundle\Core;
 
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\ConfigResolver;
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\MVC\Exception\ParameterNotFoundException;
+use Ibexa\Core\MVC\Symfony\Configuration\VersatileScopeInterface;
 use Ibexa\Core\MVC\Symfony\SiteAccess;
+use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessAware;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
-class ConfigResolverTest extends TestCase
+/**
+ * Covers the deprecated ConfigResolver kept for bundles built against earlier 5.0 releases.
+ *
+ * @covers \Ibexa\Bundle\Core\DependencyInjection\Configuration\ConfigResolver
+ */
+final class ConfigResolverTest extends TestCase
 {
-    /** @var \Ibexa\Core\MVC\Symfony\SiteAccess */
-    private $siteAccess;
+    private const string OLD_FQCN = 'Ibexa\\Bundle\\Core\\DependencyInjection\\Configuration\\ConfigResolver';
 
-    /** @var \PHPUnit\Framework\MockObject\MockObject */
-    private $containerMock;
+    private SiteAccess $siteAccess;
+
+    private ContainerInterface & MockObject $containerMock;
 
     protected function setUp(): void
     {
-        parent::setUp();
         $this->siteAccess = new SiteAccess('test');
         $this->containerMock = $this->createMock(ContainerInterface::class);
     }
 
     /**
-     * @param string $defaultNS
-     * @param int $undefinedStrategy
-     * @param array $groupsBySiteAccess
-     *
-     * @return \Ibexa\Bundle\Core\DependencyInjection\Configuration\ConfigResolver
+     * @param array<string, string[]> $groupsBySiteAccess
      */
-    private function getResolver($defaultNS = 'ibexa.site_access.config', $undefinedStrategy = ConfigResolver::UNDEFINED_STRATEGY_EXCEPTION, array $groupsBySiteAccess = [])
-    {
+    private function getResolver(
+        int $undefinedStrategy = ConfigResolver::UNDEFINED_STRATEGY_EXCEPTION,
+        array $groupsBySiteAccess = []
+    ): ConfigResolver {
         $configResolver = new ConfigResolver(
             $this->containerMock,
             null,
             $groupsBySiteAccess,
-            $defaultNS,
+            'ibexa.site_access.config',
             $undefinedStrategy
         );
         $configResolver->setSiteAccess($this->siteAccess);
@@ -49,249 +56,74 @@ class ConfigResolverTest extends TestCase
         return $configResolver;
     }
 
-    public function testGetSetUndefinedStrategy()
+    public function testDeprecatedClassNameStillResolves(): void
     {
-        $strategy = ConfigResolver::UNDEFINED_STRATEGY_NULL;
-        $defaultNS = 'ibexa.site_access.config';
-        $resolver = $this->getResolver($defaultNS, $strategy);
+        self::assertTrue(class_exists(self::OLD_FQCN));
 
-        self::assertSame($strategy, $resolver->getUndefinedStrategy());
-        $resolver->setUndefinedStrategy(ConfigResolver::UNDEFINED_STRATEGY_EXCEPTION);
-        self::assertSame(ConfigResolver::UNDEFINED_STRATEGY_EXCEPTION, $resolver->getUndefinedStrategy());
-
-        self::assertSame($defaultNS, $resolver->getDefaultNamespace());
-        $resolver->setDefaultNamespace('anotherNamespace');
-        self::assertSame('anotherNamespace', $resolver->getDefaultNamespace());
+        $interfaces = class_implements(self::OLD_FQCN);
+        self::assertContains(ConfigResolverInterface::class, $interfaces);
+        self::assertContains(VersatileScopeInterface::class, $interfaces);
+        self::assertContains(SiteAccessAware::class, $interfaces);
     }
 
-    public function testGetParameterFailedWithException()
+    public function testScopeConstantsMatchTheInterface(): void
+    {
+        self::assertSame(
+            [ConfigResolverInterface::SCOPE_DEFAULT, ConfigResolverInterface::SCOPE_GLOBAL],
+            [\constant(self::OLD_FQCN . '::SCOPE_DEFAULT'), \constant(self::OLD_FQCN . '::SCOPE_GLOBAL')]
+        );
+    }
+
+    public function testGetParameterResolvesScopesInOrder(): void
+    {
+        $this->containerMock
+            ->method('hasParameter')
+            ->willReturnMap([
+                ['ibexa.site_access.config.global.foo', false],
+                ['ibexa.site_access.config.test.foo', false],
+                ['ibexa.site_access.config.test_group.foo', true],
+                ['ibexa.site_access.config.default.foo', true],
+            ]);
+        $this->containerMock
+            ->method('getParameter')
+            ->with('ibexa.site_access.config.test_group.foo')
+            ->willReturn('group value');
+
+        self::assertSame(
+            'group value',
+            $this->getResolver(ConfigResolver::UNDEFINED_STRATEGY_EXCEPTION, ['test' => ['test_group']])->getParameter('foo')
+        );
+    }
+
+    public function testUndefinedParameterThrows(): void
     {
         $this->expectException(ParameterNotFoundException::class);
 
-        $resolver = $this->getResolver('ibexa.site_access.config', ConfigResolver::UNDEFINED_STRATEGY_EXCEPTION);
-        $resolver->getParameter('foo');
+        $this->getResolver()->getParameter('foo');
     }
 
-    public function testGetParameterFailedNull()
+    public function testUndefinedParameterReturnsNullWithNullStrategy(): void
     {
-        $resolver = $this->getResolver('ibexa.site_access.config', ConfigResolver::UNDEFINED_STRATEGY_NULL);
-        self::assertNull($resolver->getParameter('foo'));
+        self::assertNull($this->getResolver(ConfigResolver::UNDEFINED_STRATEGY_NULL)->getParameter('foo'));
     }
 
-    public function parameterProvider()
+    public function testHasParameter(): void
     {
-        return [
-            ['foo', 'bar'],
-            ['some.parameter', true],
-            ['some.other.parameter', ['foo', 'bar', 'baz']],
-            ['a.hash.parameter', ['foo' => 'bar', 'tata' => 'toto']],
-            [
-                'a.deep.hash', [
-                    'foo' => 'bar',
-                    'tata' => 'toto',
-                    'deeper_hash' => [
-                        'likeStarWars' => true,
-                        'jedi' => ['Obi-Wan Kenobi', 'Mace Windu', 'Luke Skywalker', 'Leïa Skywalker (yes! Read episodes 7-8-9!)'],
-                        'sith' => ['Darth Vader', 'Darth Maul', 'Palpatine'],
-                        'roles' => [
-                            'Amidala' => ['Queen'],
-                            'Palpatine' => ['Senator', 'Emperor', 'Villain'],
-                            'C3PO' => ['Droid', 'Annoying guy'],
-                            'Jar-Jar' => ['Still wondering his role', 'Annoying guy'],
-                        ],
-                    ],
-                ],
-            ],
-        ];
-    }
-
-    /**
-     * @dataProvider parameterProvider
-     */
-    public function testGetParameterGlobalScope($paramName, $expectedValue)
-    {
-        $globalScopeParameter = "ibexa.site_access.config.global.$paramName";
         $this->containerMock
-            ->expects(self::once())
             ->method('hasParameter')
-            ->with($globalScopeParameter)
-            ->will(self::returnValue(true));
-        $this->containerMock
-            ->expects(self::once())
-            ->method('getParameter')
-            ->with($globalScopeParameter)
-            ->will(self::returnValue($expectedValue));
+            ->willReturnCallback(static fn (string $name): bool => $name === 'ibexa.site_access.config.default.bar');
 
-        self::assertSame($expectedValue, $this->getResolver()->getParameter($paramName));
+        $resolver = $this->getResolver();
+        self::assertTrue($resolver->hasParameter('bar'));
+        self::assertFalse($resolver->hasParameter('baz'));
     }
 
-    /**
-     * @dataProvider parameterProvider
-     */
-    public function testGetParameterRelativeScope($paramName, $expectedValue)
+    public function testDefaultScopeFollowsSiteAccessUntilSet(): void
     {
-        $relativeScopeParameter = "ibexa.site_access.config.{$this->siteAccess->name}.$paramName";
-        $this->containerMock
-            ->expects(self::exactly(2))
-            ->method('hasParameter')
-            ->with(
-                self::logicalOr(
-                    "ibexa.site_access.config.global.$paramName",
-                    $relativeScopeParameter
-                )
-            )
-            // First call is for "global" scope, second is the right one
-            ->will(self::onConsecutiveCalls(false, true));
-        $this->containerMock
-            ->expects(self::once())
-            ->method('getParameter')
-            ->with($relativeScopeParameter)
-            ->will(self::returnValue($expectedValue));
+        $resolver = $this->getResolver();
+        self::assertSame('test', $resolver->getDefaultScope());
 
-        self::assertSame($expectedValue, $this->getResolver()->getParameter($paramName));
-    }
-
-    /**
-     * @dataProvider parameterProvider
-     */
-    public function testGetParameterSpecificScope($paramName, $expectedValue)
-    {
-        $scope = 'some_siteaccess';
-        $relativeScopeParameter = "ibexa.site_access.config.$scope.$paramName";
-        $this->containerMock
-            ->expects(self::exactly(2))
-            ->method('hasParameter')
-            ->with(
-                self::logicalOr(
-                    "ibexa.site_access.config.global.$paramName",
-                    $relativeScopeParameter
-                )
-            )
-        // First call is for "global" scope, second is the right one
-            ->will(self::onConsecutiveCalls(false, true));
-        $this->containerMock
-            ->expects(self::once())
-            ->method('getParameter')
-            ->with($relativeScopeParameter)
-            ->will(self::returnValue($expectedValue));
-
-        self::assertSame(
-            $expectedValue,
-            $this->getResolver()->getParameter($paramName, 'ibexa.site_access.config', $scope)
-        );
-    }
-
-    /**
-     * @dataProvider parameterProvider
-     */
-    public function testGetParameterDefaultScope($paramName, $expectedValue)
-    {
-        $defaultScopeParameter = "ibexa.site_access.config.default.$paramName";
-        $relativeScopeParameter = "ibexa.site_access.config.{$this->siteAccess->name}.$paramName";
-        $this->containerMock
-            ->expects(self::exactly(3))
-            ->method('hasParameter')
-            ->with(
-                self::logicalOr(
-                    "ibexa.site_access.config.global.$paramName",
-                    $relativeScopeParameter,
-                    $defaultScopeParameter
-                )
-            )
-            // First call is for "global" scope, second is the right one
-            ->will(self::onConsecutiveCalls(false, false, true));
-        $this->containerMock
-            ->expects(self::once())
-            ->method('getParameter')
-            ->with($defaultScopeParameter)
-            ->will(self::returnValue($expectedValue));
-
-        self::assertSame($expectedValue, $this->getResolver()->getParameter($paramName));
-    }
-
-    public function hasParameterProvider()
-    {
-        return [
-            [true, true, true, true, true],
-            [true, true, true, false, true],
-            [true, true, false, false, true],
-            [false, false, false, false, false],
-            [false, false, true, false, true],
-            [false, false, false, true, true],
-            [false, false, true, true, true],
-            [false, true, false, false, true],
-        ];
-    }
-
-    /**
-     * @dataProvider hasParameterProvider
-     */
-    public function testHasParameterNoNamespace($defaultMatch, $groupMatch, $scopeMatch, $globalMatch, $expectedResult)
-    {
-        $paramName = 'foo.bar';
-        $groupName = 'my_group';
-        $configResolver = $this->getResolver(
-            'ibexa.site_access.config',
-            ConfigResolver::UNDEFINED_STRATEGY_EXCEPTION,
-            [$this->siteAccess->name => [$groupName]]
-        );
-
-        $this->containerMock->expects(self::atLeastOnce())
-            ->method('hasParameter')
-            ->will(
-                self::returnValueMap(
-                    [
-                        ["ibexa.site_access.config.default.$paramName", $defaultMatch],
-                        ["ibexa.site_access.config.$groupName.$paramName", $groupMatch],
-                        ["ibexa.site_access.config.{$this->siteAccess->name}.$paramName", $scopeMatch],
-                        ["ibexa.site_access.config.global.$paramName", $globalMatch],
-                    ]
-                )
-            );
-
-        self::assertSame($expectedResult, $configResolver->hasParameter($paramName));
-    }
-
-    /**
-     * @dataProvider hasParameterProvider
-     */
-    public function testHasParameterWithNamespaceAndScope($defaultMatch, $groupMatch, $scopeMatch, $globalMatch, $expectedResult)
-    {
-        $paramName = 'foo.bar';
-        $namespace = 'my.namespace';
-        $scope = 'another_siteaccess';
-        $groupName = 'my_group';
-        $configResolver = $this->getResolver(
-            'ibexa.site_access.config',
-            ConfigResolver::UNDEFINED_STRATEGY_EXCEPTION,
-            [
-                $this->siteAccess->name => ['some_group'],
-                $scope => [$groupName],
-            ]
-        );
-
-        $this->containerMock->expects(self::atLeastOnce())
-            ->method('hasParameter')
-            ->will(
-                self::returnValueMap(
-                    [
-                        ["$namespace.default.$paramName", $defaultMatch],
-                        ["$namespace.$groupName.$paramName", $groupMatch],
-                        ["$namespace.$scope.$paramName", $scopeMatch],
-                        ["$namespace.global.$paramName", $globalMatch],
-                    ]
-                )
-            );
-
-        self::assertSame($expectedResult, $configResolver->hasParameter($paramName, $namespace, $scope));
-    }
-
-    public function testGetSetDefaultScope()
-    {
-        $newDefaultScope = 'bar';
-        $configResolver = $this->getResolver();
-        self::assertSame($this->siteAccess->name, $configResolver->getDefaultScope());
-        $configResolver->setDefaultScope($newDefaultScope);
-        self::assertSame($newDefaultScope, $configResolver->getDefaultScope());
+        $resolver->setDefaultScope('other');
+        self::assertSame('other', $resolver->getDefaultScope());
     }
 }

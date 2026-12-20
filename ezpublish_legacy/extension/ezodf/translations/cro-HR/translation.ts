@@ -5,31 +5,27 @@
     <name>design/ezodf/import</name>
     <message>
         <source>File:</source>
-        <translation type="unfinished"></translation>
+        <translation>Datoteka:</translation>
     </message>
     <message>
         <source>Create or update the translation in:</source>
-        <translation type="unfinished"></translation>
+        <translation>Stvori ili ažuriraj prijevod na jeziku:</translation>
     </message>
     <message>
         <source>Existing translations</source>
-        <translation type="unfinished"></translation>
+        <translation>Postojeći prijevodi</translation>
     </message>
     <message>
         <source>New translations</source>
-        <translation type="unfinished"></translation>
+        <translation>Novi prijevodi</translation>
     </message>
     <message>
         <source>Import in:</source>
-        <translation type="unfinished"></translation>
+        <translation>Uvezi u:</translation>
     </message>
 </context>
 <context>
     <name>extension/ezodf</name>
-    <message>
-        <source>Upload file</source>
-        <translation type="obsolete">Učitaj datoteku</translation>
-    </message>
     <message>
         <source>Error</source>
         <translation>Greška</translation>
@@ -75,24 +71,24 @@
         <translation>Uvezi u</translation>
     </message>
     <message>
-        <source>Export eZ Publish content to OpenOffice.org</source>
-        <translation>Izvezi eZ Publish sadržaj u OpenOffice.org</translation>
+        <source>Export Exponential content to OpenOffice.org</source>
+        <translation>Izvezi Exponential sadržaj u OpenOffice.org</translation>
     </message>
     <message>
-        <source>Here you can export any eZ Publish content object to an OpenOffice.org Writer document format.</source>
-        <translation>Ovdje možete izvesti bilo koji eZ Publish objekt u OpenOffice.org Writer format dokumenta.</translation>
+        <source>Here you can export any Exponential content object to an OpenOffice.org Writer document format.</source>
+        <translation>Ovdje možete izvesti bilo koji Exponential objekt u OpenOffice.org Writer format dokumenta.</translation>
     </message>
     <message>
         <source>The images are placed in the media library and can be re-used.</source>
         <translation>Slike su smještene u biblioteku medija i mogu biti korištene više puta.</translation>
     </message>
     <message>
-        <source>You can import OpenOffice.org Writer documents directly into eZ Publish from this page. You are
-asked where to place the document and eZ Publish does the rest. The document is converted into
+        <source>You can import OpenOffice.org Writer documents directly into Exponential from this page. You are
+asked where to place the document and Exponential does the rest. The document is converted into
 the appropriate class during the import, you get a notice about this after the import is done.
 Images are placed in the media library so you can re-use them in other articles.</source>
-        <translation>S ove stranice možete uvesti OpenOffice.org Writer direktno u eZ Publish Od vas će se tražiti
-da odaberete lokaciju dokumenta i eZ Publish će odraditi ostatak. Dokument će biti konvertiran
+        <translation>S ove stranice možete uvesti OpenOffice.org Writer direktno u Exponential Od vas će se tražiti
+da odaberete lokaciju dokumenta i Exponential će odraditi ostatak. Dokument će biti konvertiran
 u odgovarajuću klasu prilikom uvoza i bit ćete obavješteni o tome nakon što je uvoz završen.
 Slike će biti smještene u biblioteku medija da ih možete koristiti u člancima.</translation>
     </message>
@@ -102,7 +98,11 @@ Slike će biti smještene u biblioteku medija da ih možete koristiti u člancim
     </message>
     <message>
         <source>Import document</source>
-        <translation type="unfinished"></translation>
+        <translation>Uvezi dokument</translation>
+    </message>
+    <message>
+        <source>Upload file</source>
+        <translation type="obsolete">Učitaj datoteku</translation>
     </message>
 </context>
 <context>
@@ -149,6 +149,10 @@ Slike će biti smještene u biblioteku medija da ih možete koristiti u člancim
     <message>
         <source>Unable to open file %1 on server side</source>
         <translation>Nije moguće otvoriti datoteku %1 na serveru</translation>
+    </message>
+    <message>
+        <source>Conversion to PDF or Word is disabled (odf.ini [ODFImport] ConversionDaemon).</source>
+        <translation>Pretvorba u PDF ili Word je onemogućena (odf.ini [ODFImport] ConversionDaemon).</translation>
     </message>
 </context>
 <context>
@@ -224,6 +228,14 @@ Slike će biti smještene u biblioteku medija da ih možete koristiti u člancim
     <message>
         <source>Cannot store uploaded file, cannot import.</source>
         <translation>Uvoz nije moguć. Nije moguće pohraniti učitanu datoteku.</translation>
+    </message>
+    <message>
+        <source>The file is not an OpenDocument file that can be imported.</source>
+        <translation>Datoteka nije OpenDocument datoteka koja se može uvesti.</translation>
+    </message>
+    <message>
+        <source>Document conversion is disabled (odf.ini [ODFImport] ConversionDaemon).</source>
+        <translation>Pretvorba dokumenata je onemogućena (odf.ini [ODFImport] ConversionDaemon).</translation>
     </message>
 </context>
 <context>

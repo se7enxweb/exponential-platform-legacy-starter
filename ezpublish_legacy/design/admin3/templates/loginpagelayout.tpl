@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{$site.http_equiv.Content-language|wash}">
+<html lang="{$site.http_equiv.Content-language|wash}"{if eq( first_set( $site.text_direction, 'ltr' ), 'rtl' )} dir="rtl"{/if}>
 
 <head>
     <meta charset="UTF-8">
@@ -32,7 +32,7 @@
                 <div id="maincolumn">
 
                     <div id="maincontent">
-                        <div id="maincontent-design" class="float-break" style="overflow: unset;">
+                        <div id="maincontent-design" class="float-break a4-overflow-visible">
                             <div id="fix">
 
                                 {* Main area START *}

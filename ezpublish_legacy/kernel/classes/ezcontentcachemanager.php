@@ -2,8 +2,10 @@
 /**
  * File containing the eZContentCacheManager class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit f9691221a3), Copyright (C) Mugo Web, GPL v2
  * @version //autogentag//
  * @package kernel
  */
@@ -41,6 +43,13 @@ class eZContentCacheManager
      * @var array
      */
     private static $additionalNodeIDsPerObject = array();
+
+    /**
+     * The unknown ClearCacheMethod values already logged, so each is reported once per class.
+     *
+     * @var array
+     */
+    private static $reportedClearCacheMethods = array();
 
     /**
      * Adds an additional NodeID to be appended to the node list for clearing view cache.
@@ -255,7 +264,28 @@ class eZContentCacheManager
             }
             $keywordString = implode( ', ', $keywordArray );
             $params = $limit ? array( 'offset' => 0, 'limit'  => $limit ) : array();
-            $rows = $db->arrayQuery( "SELECT DISTINCT ezcontentobject_tree.node_id
+            if ( $db->databaseName() === 'mongo' ) {
+                // Build raw keyword list (unescaped) from the original array
+                $rawKeywords = array_map( function( $k ) {
+                    return trim( $k, "'" );
+                }, $keywordArray );
+                $pipeline = [
+                    [ '$match'   => [ 'keyword' => [ '$in' => $rawKeywords ] ] ],
+                    [ '$lookup'  => [ 'from' => 'ezkeyword_attribute_link', 'localField' => 'id', 'foreignField' => 'keyword_id', 'as' => '_kal' ] ],
+                    [ '$unwind'  => '$_kal' ],
+                    [ '$lookup'  => [ 'from' => 'ezcontentobject_attribute', 'localField' => '_kal.objectattribute_id', 'foreignField' => 'id', 'as' => '_oa' ] ],
+                    [ '$unwind'  => '$_oa' ],
+                    [ '$lookup'  => [ 'from' => 'ezcontentobject_tree', 'localField' => '_oa.contentobject_id', 'foreignField' => 'contentobject_id', 'as' => '_tree' ] ],
+                    [ '$unwind'  => '$_tree' ],
+                    [ '$group'   => [ '_id' => '$_tree.node_id' ] ],
+                    [ '$project' => [ '_id' => 0, 'node_id' => '$_id' ] ],
+                ];
+                if ( $limit ) {
+                    $pipeline[] = [ '$limit' => (int)$limit ];
+                }
+                $rows = $db->aggregate( 'ezkeyword', $pipeline );
+            } else {
+                $rows = $db->arrayQuery( "SELECT DISTINCT ezcontentobject_tree.node_id
                                        FROM
                                          ezcontentobject_tree,
                                          ezcontentobject_attribute,
@@ -267,6 +297,7 @@ class eZContentCacheManager
                                          ezkeyword_attribute_link.keyword_id = ezkeyword.id AND
                                          ezkeyword.keyword IN ( $keywordString )",
                                         $params );
+            }
 
             foreach ( $rows as $row )
             {
@@ -361,37 +392,7 @@ class eZContentCacheManager
                 {
                     $type = $ini->variable( $classID, 'ClearCacheMethod' );
 
-                    if ( is_array( $type ) )
-                    {
-                        if ( in_array( 'none', $type ) )
-                        {
-                            $info['clear_cache_type'] = self::CLEAR_NO_CACHE;
-                        }
-                        elseif ( in_array( 'all', $type ) )
-                        {
-                            $info['clear_cache_type'] = self::CLEAR_ALL_CACHE;
-                        }
-                        else
-                        {
-                            if ( in_array( 'object', $type ) )
-                                $info['clear_cache_type'] |= self::CLEAR_NODE_CACHE;
-
-                            if ( in_array( 'parent', $type ) )
-                                $info['clear_cache_type'] |= self::CLEAR_PARENT_CACHE;
-
-                            if ( in_array( 'relating', $type ) )
-                                $info['clear_cache_type'] |= self::CLEAR_RELATING_CACHE;
-
-                            if ( in_array( 'keyword', $type ) )
-                                $info['clear_cache_type'] |= self::CLEAR_KEYWORD_CACHE;
-
-                            if ( in_array( 'siblings', $type ) )
-                                $info['clear_cache_type'] |= self::CLEAR_SIBLINGS_CACHE;
-
-                            if ( in_array( 'children', $type ) )
-                                $info['clear_cache_type'] |= self::CLEAR_CHILDREN_CACHE;
-                        }
-                    }
+                    $info['clear_cache_type'] = self::clearCacheTypeFromMethods( $classID, $type );
                 }
                 else
                 {
@@ -407,6 +408,64 @@ class eZContentCacheManager
         }
 
         return $info;
+    }
+
+    /**
+     * Returns the CLEAR_* bits for the ClearCacheMethod value of a viewcache.ini class group.
+     *
+     * A single value counts as a list with that one method. A name that is not a known method is ignored and
+     * logged once per class and value list.
+     *
+     * @param string $classIdentifier
+     * @param array|string $methods
+     * @return int
+     */
+    private static function clearCacheTypeFromMethods( $classIdentifier, $methods )
+    {
+        $methods = array_values( array_filter( (array)$methods, function ( $method ) { return $method !== ''; } ) );
+        $flags = array( 'object' => self::CLEAR_NODE_CACHE,
+                        'parent' => self::CLEAR_PARENT_CACHE,
+                        'relating' => self::CLEAR_RELATING_CACHE,
+                        'keyword' => self::CLEAR_KEYWORD_CACHE,
+                        'siblings' => self::CLEAR_SIBLINGS_CACHE,
+                        'children' => self::CLEAR_CHILDREN_CACHE );
+
+        $unknown = array();
+        foreach ( $methods as $method )
+        {
+            if ( !isset( $flags[$method] ) && $method !== 'all' && $method !== 'none' )
+                $unknown[] = $method;
+        }
+
+        if ( in_array( 'none', $methods ) )
+            $type = self::CLEAR_NO_CACHE;
+        elseif ( in_array( 'all', $methods ) )
+            $type = self::CLEAR_ALL_CACHE;
+        else
+        {
+            $type = 0;
+            foreach ( $flags as $name => $flag )
+            {
+                if ( in_array( $name, $methods ) )
+                    $type |= $flag;
+            }
+        }
+
+        if ( count( $unknown ) > 0 )
+        {
+            $key = $classIdentifier . '|' . implode( ',', $unknown );
+            if ( !isset( self::$reportedClearCacheMethods[$key] ) )
+            {
+                self::$reportedClearCacheMethods[$key] = true;
+                $message = "viewcache.ini [$classIdentifier] ClearCacheMethod: unknown value(s) '" . implode( "', '", $unknown ) .
+                           "' ignored; valid values are object, parent, relating, keyword, siblings, children, all, none.";
+                if ( $type == 0 && count( $unknown ) == count( $methods ) )
+                    $message .= ', so publishing an object of this class clears no view cache';
+                eZDebug::writeWarning( $message, __METHOD__ );
+            }
+        }
+
+        return $type;
     }
 
     /*
@@ -474,15 +533,18 @@ class eZContentCacheManager
         $objectClassIdentifier = $contentObject->attribute( 'class_identifier' );
         $dependentClassInfo = eZContentCacheManager::dependencyInfo( $objectClassIdentifier );
 
-        if ( $dependentClassInfo['clear_cache_type'] === self::CLEAR_NO_CACHE )
+        if ( is_array( $dependentClassInfo ) )
         {
-            // BC: Allow smart cache clear setting to specify no caching setting
-            $clearCacheType = self::CLEAR_NO_CACHE;
-        }
-        else if ( $dependentClassInfo['clear_cache_exclusive'] === true )
-        {
-            // use class specific smart cache rules exclusivly
-            $clearCacheType = $dependentClassInfo['clear_cache_type'];
+            if ( $dependentClassInfo['clear_cache_type'] === self::CLEAR_NO_CACHE )
+            {
+                // BC: Allow smart cache clear setting to specify no caching setting
+                $clearCacheType = self::CLEAR_NO_CACHE;
+            }
+            else if ( $dependentClassInfo['clear_cache_exclusive'] === true )
+            {
+                // use class specific smart cache rules exclusivly
+                $clearCacheType = $dependentClassInfo['clear_cache_type'];
+            }
         }
 
         if ( $clearCacheType === self::CLEAR_NO_CACHE )
@@ -522,7 +584,7 @@ class eZContentCacheManager
             eZContentCacheManager::appendSiblingsNodeIDs( $assignedNodes, $nodeList );
         }
 
-        if ( $dependentClassInfo['clear_cache_type'] & self::CLEAR_SIBLINGS_CACHE )
+        if ( is_array( $dependentClassInfo ) && ( $dependentClassInfo['clear_cache_type'] & self::CLEAR_SIBLINGS_CACHE ) )
         {
             if ( !( $clearCacheType & self::CLEAR_SIBLINGS_CACHE ) )
             {
@@ -540,7 +602,7 @@ class eZContentCacheManager
             eZContentCacheManager::appendChildrenNodeIDs( $assignedNodes, $nodeList );
         }
 
-        if ( $dependentClassInfo['clear_cache_type'] & self::CLEAR_CHILDREN_CACHE )
+        if ( is_array( $dependentClassInfo ) && ( $dependentClassInfo['clear_cache_type'] & self::CLEAR_CHILDREN_CACHE ) )
         {
             if ( !( $clearCacheType & self::CLEAR_CHILDREN_CACHE ) )
             {
@@ -675,6 +737,8 @@ class eZContentCacheManager
     */
     static function clearObjectViewCache( $objectID, $versionNum = true, $additionalNodeList = false )
     {
+        // the object changed: the rows kept for the request are read again (expRequestObjectCache)
+        expRequestObjectCache::clear();
         eZDebug::accumulatorStart( 'node_cleanup_list', '', 'Node cleanup list' );
 
         $nodeList = eZContentCacheManager::nodeList( $objectID, $versionNum );
@@ -732,13 +796,31 @@ class eZContentCacheManager
     }
 
     /**
+     * The warning written when the view caches of so many nodes are to be cleared that all view caches are expired
+     * instead (site.ini [ContentSettings] CacheThreshold).
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit f9691221a3), Copyright (C) Mugo Web, GPL v2
+     *
+     * @param int $nodeCount the number of nodes whose view cache was to be cleared
+     * @param int $cleanupValue the value compared with the threshold (eZContentCache::calculateCleanupValue())
+     * @return string
+     */
+    public static function cacheThresholdWarningText( $nodeCount, $cleanupValue )
+    {
+        $threshold = eZINI::instance()->variable( 'ContentSettings', 'CacheThreshold' );
+        return "Expiring all view cache: the view cache of $nodeCount nodes was to be cleared" .
+               ( (string)$cleanupValue !== (string)$nodeCount ? " (cleanup value $cleanupValue)" : '' ) .
+               ", which reaches site.ini [ContentSettings] CacheThreshold=$threshold";
+    }
+
+    /**
      * Clears view caches for an array of nodes.
      *
      * @param  array   $nodeList List of node IDs to clear
      * @param  array|null   $contentObjectList List of content object IDs to clear
      * @return boolean returns true on success
      */
-    public static function clearNodeViewCacheArray( array $nodeList, array|null $contentObjectList = null )
+    public static function clearNodeViewCacheArray( array $nodeList, ?array $contentObjectList = null )
     {
         if ( count( $nodeList ) == 0 )
         {
@@ -747,6 +829,7 @@ class eZContentCacheManager
 
         eZDebugSetting::writeDebug( 'kernel-content-edit', count( $nodeList ), "count in nodeList" );
 
+        $staticCacheHandler = null;
         if ( eZINI::instance()->variable( 'ContentSettings', 'StaticCache' ) === 'enabled' )
         {
             $staticCacheHandler = eZExtension::getHandlerClass(
@@ -763,9 +846,22 @@ class eZContentCacheManager
             $staticCacheHandler->generateNodeListCache( $nodeList );
         }
 
+        // View caches an extension keeps elsewhere (sevenx_valkey_cache: in Valkey) are cleared for these nodes by its
+        // listener (site.ini [Cache] ClearListeners[]), whatever the static cache handler: a site with static cache
+        // off, or with another handler, kept every changed page's old view there for up to an hour
+        eZCache::notifyNodeCachesCleared( $nodeList );
+
+        // Static publishing: the pages of these nodes are stale for the targets that publish on content publish
+        // (nothing is read or written while static publishing is off or no target has Triggers[]=publish)
+        if ( class_exists( 'expStaticPublishQueue' ) ) // a worker started before this class was deployed has no autoload entry for it
+            expStaticPublishQueue::nodes( $nodeList );
+
         eZDebug::accumulatorStart( 'node_cleanup', '', 'Node cleanup' );
 
         eZContentObject::expireComplexViewModeCache();
+        // The answers of the GraphQL API's persisted queries (a file stamp; nothing when the API was never used)
+        if ( class_exists( 'expGraphQLResponseCache' ) ) // a worker started before this class was deployed has no autoload entry for it
+            expGraphQLResponseCache::expireIfAvailable();
         $cleanupValue = eZContentCache::calculateCleanupValue( count( $nodeList ) );
 
         if ( eZContentCache::inCleanupThresholdRange( $cleanupValue ) )
@@ -775,9 +871,12 @@ class eZContentCacheManager
         }
         else
         {
-            eZDebug::writeDebug( "Expiring all view cache since list of nodes({$cleanupValue}) exceeds site.ini\[ContentSettings]\CacheThreshold", __METHOD__ );
+            // A warning, not a debug message: clearing every view cache of the site makes the next visits slower
+            // everywhere, so the log says when a change was large enough to do it and how large it was
+            eZDebug::writeWarning( self::cacheThresholdWarningText( count( $nodeList ), $cleanupValue ), __METHOD__ );
             ezpEvent::getInstance()->notify( 'content/cache/all' );
             eZContentObject::expireAllViewCache();
+            eZCache::notifyCacheItemCleared( 'content' );
         }
 
         eZDebug::accumulatorStop( 'node_cleanup' );
@@ -837,11 +936,12 @@ class eZContentCacheManager
      */
     public static function clearTemplateBlockCache( $objectID, $checkViewCacheClassSettings = false )
     {
-        // ordinary template block cache
-        eZContentObject::expireTemplateBlockCache();
-
         if ( empty( $objectID ) )
+        {
+            // ordinary template block cache
+            eZContentObject::expireTemplateBlockCache();
             return;
+        }
 
         // subtree template block cache
         $nodeList = false;
@@ -856,19 +956,17 @@ class eZContentCacheManager
         }
 
         $ini = eZINI::instance( 'viewcache.ini' );
+        $classIdentifiers = array();
         foreach ( $objects as $object )
         {
             if ( $object instanceof eZContentObject )
             {
+                $objectClassIdentifier = $object->attribute( 'class_identifier' );
+                $classIdentifiers[] = $objectClassIdentifier;
                 $getAssignedNodes = true;
-                if ( $checkViewCacheClassSettings )
+                if ( $checkViewCacheClassSettings && self::classKeepsCacheBlocks( $ini, $objectClassIdentifier ) )
                 {
-                    $objectClassIdentifier = $object->attribute('class_identifier');
-                    if ( $ini->hasVariable( $objectClassIdentifier, 'ClearCacheBlocks' )
-                      && $ini->variable( $objectClassIdentifier, 'ClearCacheBlocks' ) === 'disabled' )
-                    {
-                        $getAssignedNodes = false;
-                    }
+                    $getAssignedNodes = false;
                 }
 
                 if ( $getAssignedNodes )
@@ -876,9 +974,59 @@ class eZContentCacheManager
                     $nodeList = array_merge( ( $nodeList !== false ? $nodeList : array() ), $object->assignedNodes() );
                 }
             }
+            else
+            {
+                // an object that could not be read: nothing can be said about its class
+                $classIdentifiers[] = null;
+            }
+        }
+
+        // ordinary template block cache: every block without ignore_content_expiry, unless only objects of classes with
+        // viewcache.ini [<class>] ClearCacheBlocks=disabled changed, as that setting says (6.0.15: before, those classes
+        // skipped only the subtree_expiry blocks, so a site whose comments or tickets are content objects still lost
+        // every cache-block of the installation on each new comment)
+        $keeps = function ( $classIdentifier ) use ( $ini ) { return self::classKeepsCacheBlocks( $ini, $classIdentifier ); };
+        if ( !$checkViewCacheClassSettings || self::changeExpiresAllCacheBlocks( $classIdentifiers, $keeps ) )
+        {
+            eZContentObject::expireTemplateBlockCache();
         }
 
         eZSubtreeCache::cleanup( $nodeList );
+    }
+
+    /**
+     * Whether viewcache.ini [<class>] ClearCacheBlocks=disabled is set for a class: its objects never show in a
+     * cache-block, so a change of them expires none.
+     *
+     * @param eZINI $ini viewcache.ini
+     * @param string|null $classIdentifier
+     * @return bool
+     */
+    public static function classKeepsCacheBlocks( $ini, $classIdentifier )
+    {
+        return is_string( $classIdentifier ) && $classIdentifier !== ''
+            && $ini->hasVariable( $classIdentifier, 'ClearCacheBlocks' )
+            && $ini->variable( $classIdentifier, 'ClearCacheBlocks' ) === 'disabled';
+    }
+
+    /**
+     * Whether a change of objects of these classes expires every ordinary cache-block (pure): yes when one of them is
+     * of a class that does not keep the cache-blocks, or of an unknown class, or when nothing is known.
+     *
+     * @param array $classIdentifiers class identifiers of the changed objects (null for an object that was not found)
+     * @param callable $keeps function ( string|null $classIdentifier ): bool, classKeepsCacheBlocks() of the site
+     * @return bool
+     */
+    public static function changeExpiresAllCacheBlocks( array $classIdentifiers, $keeps )
+    {
+        if ( !$classIdentifiers )
+            return true;
+        foreach ( $classIdentifiers as $classIdentifier )
+        {
+            if ( !$keeps( $classIdentifier ) )
+                return true;
+        }
+        return false;
     }
 
     /*!
@@ -1000,8 +1148,15 @@ class eZContentCacheManager
 
             eZContentCacheManager::nodeListForObject( $object, true, self::CLEAR_DEFAULT, $nodes, $handledObjectList );
 
+            // A handler that stores no pages by URL (needsCacheURLs() false, e.g. a cache keyed by node) gets no
+            // cacheURL() calls: working out the URL alias of every node to clear costs some queries per node, which
+            // over a remote database made a forum post's publish exceed two minutes, for calls that did nothing.
+            if ( count( $nodes ) && method_exists( $staticCacheHandler, 'needsCacheURLs' ) && !$staticCacheHandler->needsCacheURLs() )
+            {
+                $staticCacheHandler->generateAlwaysUpdatedCache();
+            }
             // If no nodes returns it means that ClearCacheMethod = self::CLEAR_NO_CACHE
-            if ( count( $nodes ) )
+            else if ( count( $nodes ) )
             {
                 foreach ( $nodes as $nodeID )
                 {
@@ -1131,8 +1286,14 @@ class eZContentCacheManager
         {
             // view cache and/or ordinary template block cache
             eZContentObject::expireAllCache();
+            if ( class_exists( 'expGraphQLResponseCache' ) )
+                expGraphQLResponseCache::expireIfAvailable();
+            // front ends that cache the API (webhooks, subscriptions) hear that every content may have changed
+            if ( class_exists( 'expGraphQLEventListener' ) )
+                expGraphQLEventListener::cacheCleared( 'content' );
 
             ezpEvent::getInstance()->notify( 'content/cache/all' );
+            eZCache::notifyCacheItemCleared( 'content' );
 
             // subtree template block caches
             if ( $templateCacheEnabled )

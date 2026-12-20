@@ -47,7 +47,7 @@
 {* Object table. *}
 <table class="list" cellspacing="0">
 <tr>
-    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/infocollector/overview' )}" title="{'Invert selection.'|i18n( 'design/admin/infocollector/overview' )}" onclick="ezjs_toggleCheckboxes( document.objects, 'ObjectIDArray[]' ); return false;" /></th>
+    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/infocollector/overview' )}" title="{'Invert selection.'|i18n( 'design/admin/infocollector/overview' )}" data-cie-toggle-form="objects" data-cie-toggle-name="ObjectIDArray[]" /></th>
     <th>{'Name'|i18n( 'design/admin/infocollector/overview' )}</th>
     <th>{'Type'|i18n( 'design/admin/infocollector/overview' )}</th>
     <th>{'First collection'|i18n( 'design/admin/infocollector/overview' )}</th>
@@ -63,7 +63,7 @@
     <td>{$Objects.item.first_collection|l10n( shortdatetime )}</td>
     <td>{$Objects.item.last_collection|l10n( shortdatetime )}</td>
     <td class="number" align="right"><a href={concat( '/infocollector/collectionlist/', $Objects.item.contentobject_id )|ezurl}>{$Objects.item.collections}</a></td>
-    <td align="right"><a href={concat( '/bccie/export/', $Objects.contentobject_id )|ezurl}>{'Export'|i18n( 'design/bccie/overview' )}</a></td>
+    <td align="right"><a href={concat( '/bccie/export/', $Objects.item.contentobject_id )|ezurl}>{'Export'|i18n( 'design/bccie/overview' )}</a></td>
 </tr>
 {/section}
 </table>
@@ -104,3 +104,8 @@
 {/let}
 
 </form>
+{* the "Invert selection" icon: bccie_admin.js (no inline code) *}
+{ezscript( array( 'bccie_admin.js' ) )}
+
+{* the other import and export tools of the transfer registry (Exponential 6.0.15 and later; nothing on an older kernel) *}
+{if ezini_hasvariable( 'Service_transfer.registry', 'Class', 'kernelservices.ini' )}{include uri='design:transfer/looking_for.tpl' tool='transfer.infocollector'}{/if}

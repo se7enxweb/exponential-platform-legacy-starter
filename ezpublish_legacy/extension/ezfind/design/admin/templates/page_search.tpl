@@ -1,0 +1,103 @@
+{* Exponential 6.0.15 and later (admininterface.ini [SearchSuggestSettings]): the design admin's own header search
+   suggests content, users, classes and administration pages while the user types, with eZ Find as the search engine.
+   This template hands over to it (the kernel's file, as this one has the same name); older versions keep eZ Find's
+   field and its word suggestions below. *}
+{if ezini_hasvariable( 'SearchSuggestSettings', 'Enabled', 'admininterface.ini' )}
+{include uri='file:design/admin/templates/page_search.tpl'}
+{else}
+{def $search_node_id = first_set( $search_subtree_array[0], $module_result.path[0].node_id, 1 )
+     $search_title = "Search in all content"|i18n( 'design/admin/pagelayout' )
+     $section_id = -1}
+{if ezhttp_hasvariable( 'SectionID', 'get' )}
+    {set $section_id = ezhttp( 'SectionID', 'get' )}
+{/if}
+<div class="searchblock">
+<form action={'/content/search/'|ezurl} method="get" data-ezfind-searchscope="1">
+    {if $ui_context_edit}
+        <label for="searchtext" class="a4-sr-only">{$search_title|wash}</label>
+        <input id="searchtext" name="SearchText" class="disabled" type="text" size="20" value="{if is_set( $search_text )}{$search_text|wash}{/if}" disabled="disabled" title="{$search_title|wash}" />
+        <input type="hidden" name="SubTreeArray" value="{$search_node_id|wash}" />
+        <input id="searchbutton" class="button-disabled hide" name="SearchButton" type="submit" value="{'Search'|i18n( 'design/admin/pagelayout' )}" disabled="disabled" />
+        <p class="advanced hide"><span class="disabled">{'Advanced'|i18n( 'design/admin/pagelayout' )}</span></p>
+    {else}
+        {if $search_node_id|gt( 1 )}
+            {set $search_title = "Search in '%node'"|i18n( 'design/admin/pagelayout',, hash( '%node', fetch( 'content', 'node', hash( 'node_id', $search_node_id ) ).name ) )}
+        {/if}
+        <div class="ez-autocomplete">
+        <div id="searchtextwrapper">
+            <label for="searchtext" class="a4-sr-only">{$search_title|wash}</label>
+            <input id="searchtext" name="SearchText" type="text" size="20" value="{if is_set( $search_text )}{$search_text|wash}{/if}" title="{$search_title|wash}" data-ezfind-autocomplete="{json_encode( hash( 'url', 'ezjscore/call/ezfind::autocomplete'|ezurl( 'no' ), 'minQueryLength', ezini( 'AutoCompleteSettings', 'MinQueryLength', 'ezfind.ini' )|int, 'resultLimit', ezini( 'AutoCompleteSettings', 'Limit', 'ezfind.ini' )|int, 'statusText', '%count suggestions'|i18n( 'extension/ezfind/autocomplete' ), 'noResultsText', 'No suggestions'|i18n( 'extension/ezfind/autocomplete' ) ) )|wash}" />
+        </div>
+            <input type="hidden" name="SubTreeArray" value="{$search_node_id|wash}" />
+            <input id="searchbutton" class="button hide" name="SearchButton" type="submit" value="{'Search'|i18n( 'design/admin/pagelayout' )}" />
+        {if eq( $ui_context, 'browse' ) }
+            <input name="Mode" type="hidden" value="browse" />
+            <input name="BrowsePageLimit" type="hidden" value="{min( ezpreference( 'admin_list_limit' ), 3)|choose( 10, 10, 25, 50 )}" />
+            <p class="advanced hide"><span class="disabled">{'Advanced'|i18n( 'design/admin/pagelayout' )}</span></p>
+        {else}
+            <p class="advanced hide"><a href={'/content/advancedsearch'|ezurl} title="{'Advanced search.'|i18n( 'design/admin/pagelayout' )}">{'Advanced'|i18n( 'design/admin/pagelayout' )}</a></p>
+        {/if}
+            <div class="searchbuttonfield" id="searchbuttonfield"></div>
+            <div id="header-autocomplete-rs"></div>
+            <div class="searchscope" id="searchscope"></div>
+
+            <div class="searchscope-menu-container">
+                <div class="searchscope-pane" id="searchscope-pane">
+                    <a href="#" class="close" id="searchscope-pane-close" title="{'Close'|i18n( 'design/admin/pagelayout' )}"><span class="mini-icon mini-icon-remove-close"></span><span class="a4-sr-only">{'Close'|i18n( 'design/admin/pagelayout' )}</span></a>
+                    <div class="searchscope-title">{'Search scope'|i18n( 'design/admin/pagelayout' )}</div>
+                    <div class="searchscope-body">
+                        {def $disabled = false()
+                             $nd = 1
+                             $left_checked = true()
+                             $current_loc = true()}
+                        {if eq( $ui_context, 'edit' )}
+                            {set $disabled = true()}
+                        {else}
+                            {if is_set( $module_result.node_id )}
+                                {set $nd = $module_result.node_id}
+                            {else}
+                                {if is_set( $search_subtree_array )}
+                                    {if count( $search_subtree_array )|eq( 1 )}
+                                        {if $search_subtree_array[0]|ne( 1 )}
+                                            {set $nd = $search_subtree_array[0]}
+                                            {set $left_checked = false()}
+                                        {else}
+                                            {set $disabled = true()}
+                                        {/if}
+                                        {set $current_loc = false()}
+                                    {else}
+                                        {set $disabled = true()}
+                                    {/if}
+                                {else}
+                                    {set $disabled = true()}
+                                {/if}
+                            {/if}
+                        {/if}
+                        <label for="searchscope-section">{'Section'|i18n( 'design/admin/pagelayout' )}</label>
+                        <select id="searchscope-section" name="SectionID"{if $disabled} disabled="disabled"{/if}>
+                            <option value="-1">{'All'|i18n( 'design/admin/pagelayout' )}</option>
+                            {foreach fetch( 'section', 'list' ) as $section}
+                            <option value="{$section.id}"{if eq( $section.id, $section_id )} selected="selected"{/if}>{$section.name|wash()}</option>
+                            {/foreach}
+                        </select>
+
+                        <label{if $disabled} class="disabled"{/if}><input type="radio" name="SubTreeArray" value="{$search_node_id|wash}" checked="checked" title="{$search_title}" />{$search_title}</label>
+                        {if $search_node_id|ne( 1 )}
+                        <label{if $disabled} class="disabled"{/if}><input type="radio" name="SubTreeArray" value="1"{if $disabled} disabled="disabled"{else} title="{'Search in all content'|i18n( 'design/admin/pagelayout' )}"{/if} />{'Search in all content'|i18n( 'design/admin/pagelayout' )}</label>
+                        {/if}
+                        <label{if $disabled} class="disabled"{/if}><input type="radio" name="SubTreeArray" value="{$nd}"{if $disabled} disabled="disabled"{else} title="{'Search only from the current location'|i18n( 'design/admin/pagelayout' )}"{/if} />{if $current_loc}{'Current location'|i18n( 'design/admin/pagelayout' )}{else}{'The same location'|i18n( 'design/admin/pagelayout' )}{/if}</label>
+                        {undef $disabled $nd $left_checked $current_loc}
+                    </div>
+                </div>
+            </div>
+        </div>
+    {/if}
+</form>
+</div>
+
+{* The search field's suggestions (javascript/ezajax_autocomplete.js: an accessible combobox), the search scope pane and
+   the search field's button (javascript/ezfind_search.js); no inline code. Printed here with ezscript(), as the page
+   head is already out when the page layout includes this template; each file sets itself up once. *}
+{ezscript( array( 'ezajax_autocomplete.js', 'ezfind_search.js' ) )}
+{undef $search_node_id $section_id}
+{/if}

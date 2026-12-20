@@ -1,203 +1,178 @@
 # Exponential 6.0.x
-![Exponential - Powered by SQLite Logo](https://github.com/user-attachments/assets/b16a5e96-7483-4e83-b658-ac4fe92e84b8)
-
 
 ![Exponential - Project Logo](https://github.com/user-attachments/assets/c2f9e973-0b4f-4e58-ac76-f0308775e3c1)
 
-
-# Exponential Project Notice : 2025.08.12
-
-"Please Note: This project is not associated with the original eZ Publish software or its original developer, eZ Systems or Ibexa".
-
-# Exponential Project Status
-
-**Exponential has made it beyond it's end of life in 2021 and survived. Current releases are primarily aimed at easing the requirements to support current versions of the PHP language like PHP 8.2, 8.3, 8.4, 8.5, 8.6 and beyond php9**
-
-# Who is 7x
-
-[7x](https://se7enx.com) is the North American corporation driving The Continued General Use, Support, Development, Hosting, Design of Exponential Enterprise Open Source Content Management System in 2025.
-
-7x has been in busines supporting Exponential Website Customers and Projects for over 24 years. 7x took over leadership of the project and it's development, support, adoption and community growth in 2023.
-
-7x represents a serious company leading the open source community based effort to improve Exponential and it's available community resources to help users continue to adopt and use the platform to deliver the very best in web applications websites and headless applications in the cloud.
-
-Previously before 2022, 7x was called Brookins Consulting who was the outspoken leader in the active Exponential Community and it's Portals for the past 24 years.
-
-# What is Exponential?
-
-## Recent improvements to Exponential
-Exponential (the application of interest) delivered to users worldwide by a web server (PHP built-in, Apache, Nginx, lighttpd, Among others).
-
-Exponential with a full complement of all popular and available php extensions installed like SQLite3 users no longer require a dedicated database server anymore with Exponential 6.
-
-With PHP we require composer to install Exponential software and no other software required to run
-the application. This is an incredible improvement to the kernel (core) of Exponential.
-
-## What does Exponential provide for end users building websites?
-
-Exponential is a professional PHP application framework with advanced CMS (content management system) functionality. As a CMS its most notable feature
-is its fully customizable and extendable content model.
-It is also suitable as a platform for general PHP development, allowing
-you to develop professional Internet applications, fast.
-
-Standard CMS functionality, like news publishing, e-commerce and forums is
-built in and ready for you to use. Its stand-alone libraries can be
-used for cross-platform, secure, database independent PHP projects.
-
-Exponential is database, platform and browser independent. Because it is
-browser based it can be used and updated from anywhere as long as you have
-access to the Internet.
-
-(Referred to as `legacy` in Exponential Platform 5.x and Ibexa OSS)
-
-# Requirements
-- PHP
-- (Optional) Web server. Used to deliver the website to the end user.
-- (Optional) Database server. Used to store website content (and application information)
-- Composer. Used to download Exponential software packages for installation, also notebly installs the required Zeta Components php libraries.
-- Computer to run the PHP website application.
-
-## What version of PHP is required
-
-Exponential Legacy supports PHP 8.1 -> 8.5+ please use the latest version of PHP available on your OS.
-
-PHP 7 Support is deprecated but still available from our older stable and usable past releases up to version 6.0.7.
-
-Developer note: PHP 7 support can be regained at any time by reverting php8.1 specific code changes in very small number of class function definitions. That said. 7x stronly recommends you to upgrade and leverage the latest PHP 8.x security improvements instead of trying to support unsupported software which is now insecure.
-
-# Main Exponential features
-
-- User defined content classes and objects
-- Version control
-- Advanced multi-lingual support
-- Built in search engine
-- Separation of content and presentation layer
-- Fine grained role based permissions system
-- Content approval and scheduled publication
-- Multi-site support
-- Multimedia support with automatic image conversion and scaling
-- RSS feeds
-- Contact forms
-- Built in webshop
-- Flexible workflow management system
-- Full support for Unicode
-- Template engine
-- A headless CRUD REST API
-- Database abstraction layer supporting MySQL, SQLite, Postgres and Oracle
-- MVC architecture
-- Support for the latest Image and Video File Formats (webp, webm, png, jpeg, etc)
-- Support for highly available and scalable configurations (multi-server clusters)
-- XML handling and parsing library
-- SOAP communication library
-- Localisation and internationalisation libraries
-- Several other reusable libraries
-- SDK (software development kit)
-  and full documentation
-- Support for the latest Image and Video File Formats (webp, webm, png, jpeg, etc)
-- plugin API with thousands of open-source extensions available, including:
-    - content rating and commenting
-    - landing page management
-    - advanced search engine
-    - wysiwyg rich-text editor
-    - in-site content editing
-    - content geolocation
-
-# Installation
-
-Read [doc/INSTALL.md](doc/INSTALL.md) or go to [exponential.doc.exponential.earth/Exponential/Technical-manual/6.x/Installation.html](https://exponential.doc.exponential.earth/Exponential/Technical-manual/6.x/Installation.html)
-
-# Issue tracker
-
-## Exponential (6.x) Issue tracker
-
-Submitting bugs, improvements and stories is possible on [Exponential Project Issue Tracker](https://issues.exponential.earth)
-If you discover a [security issue](SECURITY.md), please responsibly report such issues via email to security@exponential.earth
-
-## Exponential Community Project Issue tracker
-
-Submit bugs, stories and issues in general about almost anything Exponential Project / Community / Ecosystem / Website Software related to the [https://github.com/se7enxweb/exponential-community/issues](https://github.com/se7enxweb/exponential-community/issues)
-
-# Where to get more help
-
-Exponential documentation: [exponential.doc.exponential.earth/Exponential](https://exponential.doc.exponential.earth/Exponential)
-
-Exponential Community forums: [share.exponential.earth/forums](https://share.exponential.earth/forums)
-
-Exponential Project Website: [exponential.earth](https://exponential.earth)
-
-Support Exponential! Project extension support Website: [support.exponential.earth](https://support.exponential.earth)
-
-Share Exponential! Telegram Community Support Chat
-[https://t.me/exponentialcms](https://t.me/exponentialcms)
-
-# How to contribute new features and bugfixes into Exponential
-
-Everyone is encouraged to [contribute](CONTRIBUTING.md) to the development of new features and bugfixes for Exponential 6.
-
-# Donate and make a support subscription. 
-## Help fund Exponential!
-
-You can support this project and it's community by making a donation of what ever size donation you feel willing to give to the project.
-
-If we have helped you and you would like to support the project with a subscription of financial support you may. This is what helps us deliver more new features and improvements to the software. Support Exponential with a subscription today!
-
-A wide range of donation options avaialble at [sponsor.se7enx.com](https://sponsor.se7enx.com), [paypal.com/paypalme/7xweb](https://www.paypal.com/paypalme/7xweb) and [github.com/sponsors/se7enxweb](https://github.com/sponsors/se7enxweb)
-
-# What is eZ Platform?
-
-eZ Platform was Exponential's technological successor before being abandoned by Ibexa. eZ Platform is a highly extensible, pure Content Managment Platform built upon the ideals core to Symfony. It provides the same flexible content model at it's core like Exponential, and has a growing amount of additional features outside the traditional CMS scope provided by means of "Bundles" extending it.
-
-It is built on top of the full Symfony Framework, giving developers access to "standard" tools for rapid web & application development.
-
-eZ Platform in some users view suffered a slow road to a stable datatype compatability with existing custom implementations of Exponential. Today all of these conserns are now gone with a solid choice left leaving both Exponential Platform and eZ Platform as serious contenders to be carefully considered. [Netgen's Media Website Core software](https://github.com/netgen/media-site) represents a much more modern eZ Platform core powered by Ibexa OSS. If your going to choose; Choose wisely.
-
-Further reading on the archived: [https://ezplatform.com/](http://web.archive.org/web/20200328165348/https://ezplatform.com/)
-
-Note: Ibexa has discontinued support for the eZ Platform Product Line favoring instead to support only the Ibexa DXP / OSS Product line going forward.
-
-eZ Platform is survived in part by Exponential Platform Project by 7x who has forked, mirrored, updated it's last free release eZ Platform stack of software and rebranded it as Exponential Platform 3.2.9 and Exponential Platform Legacy 2.5.0.1 (with legacy support) which provided much needed updates to provide for required php 8.3+ support allowing this software to continue to serve the users who fell in love with it from the start. Exponential Platform is just one of the many Symfony based PHP CMS + Ecommerce Solutions available under free / open source licenses.
-
-Since the release of Exponential Platform; 7x has released the next generation Exponential Platform Nexus which represents the future of modern Symfony based CMS Development.
-
-# What is Exponential Platform?
-
-In short Exponential Platform is the direct continuation of the software stack known as eZ Platform created by eZ Systems and discontinued by Ibexa. This software represents the latest product line before the move to rebrand the stack to Ibexa DXP/OSS upgraded to support PHP 8.3+ and rebranded to avoid any trademark issues with the continued use of the software by users with a need or desire to build smarter, faster and with greater ease of maintinence within a Symfony based PHP CMS.
-
-Exponential Platform currently comes in three different distributions that are very powerful and very stable.
-
-- Exponential Platform 3.2.9 Symfony only CMS
-
-- Exponential Platform Nexus 1.0.0.0.3 Dual Kernel Symfony 3.4+ CMS which also includes a full copy of Exponential 6.x+
-
-- Exponential Platform Legacy 2.5.0.1 Dual Kernel Symfony CMS which also includes a full copy of Exponential 6
-
-Learn more at https://platform.exponential.earth
-
-Start a discussion at Share @ https://share.exponential.earth/forums/exponential-platform
-
-# What is Ibexa DXP OSS?
-
-Ibexa DXP OSS, the rebranded and evolved successor of eZ Platform, is a modern and highly extensible Digital Experience Platform built on the robust Symfony framework. Staying true to the foundational principles of Exponential, it retains the flexible content model at its core while expanding its capabilities to include a broad spectrum of features that go beyond traditional CMS functionality. These features are delivered through "Bundles," providing developers with powerful tools for creating advanced web and digital solutions.
-
-Built on top of Symfony, Ibexa DXP OSS offers developers access to standardized tools for efficient and scalable web and application development. Its architecture supports rapid innovation while ensuring compatibility with modern development standards.
-
-Ibexa DXP OSS has matured into a robust and versatile platform, serving as a serious option for organizations seeking a cutting-edge CMS solution. For those looking to build modern web experiences, tools like Netgen's Media Website Core further enhance Ibexa OSS, showcasing its potential as a flexible and future-ready platform.
-
-If you're making a choice, choose with care—and consider the power and flexibility of Ibexa DXP OSS.
-
-Ibexas DXP OSS is Dual Licensed with the non-free ibexa licenses or at your option the GNU GPLv2.
-
-Further reading: [ibexa.co](https://ibexa.co/)
-
-Documentation for Ibexa DXP: [doc.ibexa.co/en/latest/](https://doc.ibexa.co/en/latest/)
-
-Ibexa DXP Developer Portal: [developers.ibexa.co](https://developers.ibexa.co/)
-
-
-# License
-
-Exponential is GNU GPL licensed. You can no longer choose between the GNU GPL and the eZ Systems' eZ Publish Professional License. The GNU GPL gives you the right to use, modify and redistribute Exponential under certain conditions. The GNU GPL license is distributed with the software, see the file LICENSE. It is also available at http://www.gnu.org/licenses/gpl.txt
-
-Using Exponential under the terms of the GNU GPL is free of charge.
-
-The Professional License is no longer available. This effectively makes Exponential GNU GPL ONLY. 
+**Exponential is an open source content management system and PHP application platform: a CMS, a digital experience
+platform and an e-commerce system in one installation.** It runs on Linux, macOS and Windows, on PHP 8.0 to 8.6, on
+seven databases, and it ships its own application server, Exponential Velocity. It is free software under the GNU
+GPL, version 2 or any later version.
+
+![The Exponential administration: the content structure tree on the left, the Websites folder with its tabs and sub items in the middle, cache, bookmark and interface tools on the right](doc/eng-us/images/readme/admin-content-tree.webp)
+
+New here? Read **[Introducing Exponential](doc/eng-us/INTRODUCING.md)** for the whole story (what it is, its history,
+features, editions, architecture and community) and **[Getting Started](doc/eng-us/GETTING_STARTED.md)** for the
+first hour: install, sign in, a tour of the administration, first content, upgrades and help.
+
+## Before you install: Composer is required
+
+Exponential 6.0.x needs [Composer](https://getcomposer.org/download/). Download Exponential, then run
+`composer install` in the root directory of the installation. It installs the kernel's PHP libraries (the Exponential
+Components) and the extensions listed in `composer.json`. Without it the software does not run.
+
+## Try the demos
+
+Public demonstration sites are rebuilt on a schedule from the newest sources on GitHub (branch `main`), on SQLite
+and in demo mode. Sign in, edit and publish freely: every change is gone after the next rebuild, and the
+administrator password cannot be changed there.
+
+| Demo | Site | Administration | User / password |
+|---|---|---|---|
+| Exponential demo | [demo.exponential.earth](https://demo.exponential.earth/) | [edit.demo.exponential.earth](https://edit.demo.exponential.earth/) | `admin` / `publish` |
+| Latest build of `main` | [latest.demo.exponential.earth](https://latest.demo.exponential.earth/) | [latest.demo.exponential.earth/admin](https://latest.demo.exponential.earth/admin) | `admin` / `publishing` |
+| CJW starter site (two languages) | [site.cjw.demo.exponential.earth](https://site.cjw.demo.exponential.earth/) | [site.cjw.demo.exponential.earth/admin](https://site.cjw.demo.exponential.earth/admin) | `admin` / `publish` |
+| 7x demo | [demo.se7enx.com](https://demo.se7enx.com/) | [edit.demo.se7enx.com](https://edit.demo.se7enx.com/) | `admin` / `publish` |
+
+Do not enter real personal data on a demo. Running a demo of your own:
+[Running a demo site](doc/eng-us/help/designers/distribution/demo-sites.md).
+
+## Quick start
+
+The shortest path needs only PHP and Composer (SQLite, no database server):
+
+```bash
+composer create-project se7enxweb/exponential exponential
+cd exponential
+php bin/php/console exp:install --apply --random-password --url=http://localhost:8087
+php bin/php/console exp:velocity start --engine=php
+```
+
+Open `http://localhost:8087/site/` for the site and `http://localhost:8087/admin/user/login` for the administration.
+The user is `admin`; the password is printed once and written to `var/log/initial-admin-password`. On Windows the
+same commands run in PowerShell (`php bin\php\console ...`); see
+[Exponential on Windows](doc/eng-us/help/exponential-on-windows.md).
+
+Building websites? Get the kernel and every se7enxweb extension as Git clones with their history, so you can follow
+development, keep your changes on a branch and contribute fixes back:
+
+```bash
+composer config --global 'preferred-install.se7enxweb/*' source
+git clone https://github.com/se7enxweb/exponential.git
+cd exponential
+git switch -c my-site
+composer install
+```
+
+[Develop with Git](doc/eng-us/help/develop-with-git.md) explains each step. Every install path (the setup wizard, the
+kickstarter, `exp:install`, containers), the web server and the steps after installing are in
+[Getting Started](doc/eng-us/GETTING_STARTED.md) and the full guide [doc/eng-us/INSTALL.md](doc/eng-us/INSTALL.md).
+
+## Where it runs
+
+| | |
+|---|---|
+| **PHP** | 8.0 to 8.6 supported, PHP 8.6 out of the box in every installation; 7.4 usable without support ([why 7.4](doc/eng-us/help/why-exponential-supports-php-7-4.md), [PHP 8.0 support](doc/eng-us/bc/6.0/php-8.0-support.md), [PHP 8.6 support](doc/eng-us/bc/6.0/php-8.6-support.md)) |
+| **Operating systems** | Linux (the reference platform), macOS, Windows Server 2022 and 2025, Windows 10 and 11 ([Operating system support](doc/eng-us/help/os-support.md), [Exponential on Windows](doc/eng-us/help/exponential-on-windows.md)) |
+| **Databases**, in order of preference | SQLite 3 (the default, no server), PostgreSQL 13 to 19, MongoDB, MariaDB, Oracle, MySQL, Microsoft SQL Server 2017 to 2025 and Azure SQL ([Database support](doc/eng-us/help/database-support.md), [Moving off an old database](doc/eng-us/help/moving-off-an-old-database.md)) |
+| **Web servers** | Exponential Velocity (built in, recommended), Apache, nginx, LiteSpeed, Caddy, IIS and any server that rewrites URLs to `index.php` ([web server examples](doc/eng-us/INTRODUCING.md#web-servers)) |
+| **Containers** | `ghcr.io/se7enxweb/exponential` for amd64 and arm64 ([Containers: Docker and Podman](doc/eng-us/help/hosting/models/containers-docker-and-podman.md)) |
+| **Clusters** | `exp:cluster:enable` makes a site a DFS cluster on any supported database ([Clustering in Exponential 6.0](doc/eng-us/features/6.0/clustering-overview.md)) |
+
+## Highlights of the 6.0.15 line
+
+- **Exponential Velocity**, the application server, is part of Exponential: it keeps the application loaded between
+  requests and serves HTTP and HTTPS itself ([Velocity is part of Exponential 6.0.15](doc/eng-us/help/velocity-is-part-of-exponential-6-0-15.md),
+  [engines](doc/eng-us/bc/6.0/velocity-engines.md)).
+- **Exponential Intelligence**, a writing assistant in the administration that writes drafts only, with hosted
+  providers in the US or the EU or a model on your own server ([expai](doc/eng-us/features/6.0/extensions/expai.md)).
+- **Exponential Layouts**, a visual page builder: layouts, zones and blocks, and rules that decide which pages get them
+  ([guide](doc/eng-us/bc/6.0/LAYOUTS.md)).
+- **A tamper-evident audit trail**, the **content finder**, background **content jobs** and the **job queue**,
+  **packages** end to end in a classic or JSON format, more than 360 locales with right-to-left support, Microsoft SQL
+  Server and Azure SQL, and the LoveStack improvements rebuilt with credit to Mugo Web.
+
+The full list is in [Introducing Exponential](doc/eng-us/INTRODUCING.md#what-is-exponential) and the
+[6.0.15 changelog](doc/changelogs/6.0/6.0.15.md).
+
+![Editing a folder in the Exponential administration: the edit form with name, short name and summary fields, Exponential Intelligence actions on each field, and the object information column on the left](doc/eng-us/images/readme/admin-folder-edit.webp)
+
+## Documentation
+
+- **[doc.exponential.earth](https://doc.exponential.earth/)**: the documentation portal, with the user manual, the
+  technical manual, the extensions catalog and the [help center](https://doc.exponential.earth/exphelp/dashboard)
+  online. Its most used pages are listed in [Introducing Exponential](doc/eng-us/INTRODUCING.md#where-to-start).
+- **[The help center](doc/)** ships with every installation under `doc/` and in the administration interface.
+- Start with [Introducing Exponential](doc/eng-us/INTRODUCING.md), [Getting Started](doc/eng-us/GETTING_STARTED.md),
+  [Installing](doc/eng-us/INSTALL.md), [Configuring](doc/eng-us/CONFIGURING.md), [Updating](doc/eng-us/UPDATE.md),
+  [Extending](doc/eng-us/EXTENDING.md), [Supported Extensions](doc/eng-us/SUPPORTED_EXTENSIONS.md),
+  [Distributions](doc/eng-us/DISTRIBUTIONS.md) and [History](doc/eng-us/HISTORY.md).
+
+The documentation is published under the [GNU Free Documentation License, version 1.3 or any later
+version](https://doc.exponential.earth/documentation-license).
+
+## Community and help
+
+- **Issues**: the [Exponential Project Issue Tracker](https://issues.exponential.earth) for the kernel, and
+  [exponential-community issues](https://github.com/se7enxweb/exponential-community/issues) for the community,
+  ecosystem and websites.
+- **Security**: report a [security issue](SECURITY.md) privately by e-mail to security@se7enx.com.
+- **Talk**: the [forums](https://share.exponential.earth/forums), the
+  [Telegram chat](https://t.me/exponentialcms), the [project website](https://exponential.earth) and
+  [extension support](https://support.exponential.earth). Every channel is listed in
+  [Exponential Community](doc/eng-us/COMMUNITY.md); paid and volunteer support in [Getting Support](doc/eng-us/SUPPORT.md).
+- **Contribute**: read [CONTRIBUTING.md](CONTRIBUTING.md). Code contributions to the kernel are merged only after the
+  author has signed the Exponential Foundation and 7x Contributor Licensing Agreement (version 1.1.0), which assigns
+  the copyright of the contribution to them; see [Copyright assignment (CLA)](CONTRIBUTING.md#copyright-assignment-cla).
+  Your own custom extensions are not affected.
+- **Fund the project**: [sponsor.se7enx.com](https://sponsor.se7enx.com),
+  [paypal.com/paypalme/7xweb](https://www.paypal.com/paypalme/7xweb) or
+  [github.com/sponsors/se7enxweb](https://github.com/sponsors/se7enxweb).
+
+## Who makes Exponential
+
+[7x](https://se7enx.com) leads the development, support and hosting of Exponential and took over the project in 2023;
+the nonprofit Exponential Foundation is its steward. Exponential is the continuation of the eZ Publish legacy kernel
+(1999 to 2021). This project is not associated with the original eZ Publish software or its original developer, eZ
+Systems, or with Ibexa. The Symfony based distributions (Exponential Platform Legacy, Nexus and DXP) are compared in
+[Distributions of Exponential](doc/eng-us/DISTRIBUTIONS.md) and introduced in
+[Introducing Exponential](doc/eng-us/INTRODUCING.md#what-is-exponential-platform).
+
+## License and copyright
+
+Exponential is licensed under the GNU General Public License, version 2 or (at your option) any later version. Note
+that the eZ Publish based Non-Free 'Professional Licenses' are no longer available. The license is in [LICENSE](LICENSE) and at
+[gnu.org](https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt). Using Exponential under the GPL is free of charge.
+
+Exponential Copyright © 1998-2026 Exponential Foundation and 7x. Originally developed by eZ Systems AS as eZ Publish:
+Copyright (C) 1999 - 2014 eZ Systems AS. See [COPYRIGHT.md](COPYRIGHT.md) and
+[Copyright and copyleft](doc/eng-us/help/copyright-and-copyleft.md).
+
+## Fork Exponential: your own copy, kept in sync
+
+Want Exponential under your own GitHub or GitLab organization, to build on it, review every change before it reaches you,
+or keep a long-term copy for your clients? Use **[fork-exponential](https://github.com/se7enxweb/fork-exponential)**.
+
+Exponential is spread over many repositories: the kernel, its libraries, extensions, themes, clients, apps and
+documentation. fork-exponential knows the official list (more than 200 public repositories, grouped and marked
+when a working install needs them), so one command forks exactly the part you need and another keeps it current:
+
+```bash
+composer global require se7enxweb/fork-exponential   # or download the PHAR from its releases
+
+fork-exponential fork   --required --target=my-org --dry-run   # see the plan first
+fork-exponential fork   --required --target=my-org             # fork what a working install needs
+fork-exponential status --required --target=my-org             # how far each fork is ahead or behind
+fork-exponential sync   --required --target=my-org             # bring every fork up to date
+```
+
+It works across hosts in any direction: GitHub to GitHub, GitHub to GitLab, GitLab to GitLab and GitLab back to
+GitHub, including a self-hosted GitLab, with Gitea and Forgejo as targets too. Re-syncing an existing pair never
+overwrites history that has diverged unless you ask for it with `--force-with-lease`, and `--two-way` sends your own
+commits back the other way.
+
+That makes even very large upstream changes easy to follow from a distance: `status` shows at a glance which of
+your forks are behind and by how much, and `sync` brings all of them forward in one run instead of one repository
+at a time. Every command has a `--dry-run` and a `--json` mode for scripts and scheduled jobs, waits out API rate
+limits on its own, and never forks anything you did not select.
+
+**[Get fork-exponential](https://github.com/se7enxweb/fork-exponential)** and keep your Exponential in step with
+the project.

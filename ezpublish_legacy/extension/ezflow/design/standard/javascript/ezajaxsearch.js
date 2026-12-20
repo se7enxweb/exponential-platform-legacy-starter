@@ -1,170 +1,114 @@
-var eZAJAXSearch = function()
-{
-    var ret = {};
+/**
+ * AJAX search of the frontpage edit views (Exponential; plain JavaScript, an ES module, needs ezflow_core.js).
+ *
+ *   eZAJAXSearch.cfg = { searchstring: '#id', searchbutton: '#id', searchresults: '#id',
+ *                        resulttemplate: '...', noresulttemplate: '...', dateformattype: 'shortdatetime',
+ *                        customSearchAttributes: [ '#id', ... ], backendUri: 'ezjsc::search' };
+ *   eZAJAXSearch.init();
+ *
+ * Templates without inline code carry the settings on an element with data-ezflow-ajaxsearch (data-search-string,
+ * data-search-button, data-search-results, data-date-format, data-result-template, data-noresult-template,
+ * data-backend-uri; data-custom-search-attributes as a JSON list of selectors) and the search starts from them.
+ * The values put into the result templates are escaped for HTML.
+ */
+( function () {
+    'use strict';
+    if ( window.eZAJAXSearch && window.eZAJAXSearch.version === 2 ) return;
 
-    var yCallback = function(Y, result)
-    {
-        var successCallBack = function(id, o)
-        {
-            if (o.responseJSON !== undefined)
-            {
-                var response = o.responseJSON;
+    var escape = function ( v ) {
+        return String( v === undefined || v === null ? '' : v ).replace( /[&<>"']/g, function ( c ) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        } );
+    };
 
-                if (response.content.SearchResult !== undefined)
-                {
-                    var itemCount = response.content.SearchResult.length;
-
-                    var resultsTarget = Y.one(ret.cfg.searchresults);
-                    resultsTarget.set('innerHTML', '');
-                    resultsTarget.addClass('loading');
-
-                    if( itemCount == 0 )
-                    {
-                        var template = ret.cfg.noresulttemplate;
-                        template = template.replace(/\{+search_string+\}/, response.content.SearchString);
-
-                        var itemContainer = Y.Node.create(template);
-                        resultsTarget.appendChild(itemContainer);
-                    }
-
-                    for(var i = 0; i < itemCount; i++)
-                    {
-                        var item = response.content.SearchResult[i];
-
-                        var template = ret.cfg.resulttemplate;
-                        template = template.replace(/\{+title+\}/, item.name);
-                        if ( item.published_date === undefined )
-                        {
-                            var date = new Date( item.published * 1000 );
-                            var dateString = date.getHours() + ':' + date.getMinutes() + ':' + date.getSeconds() + ' ' + date.getFullYear() + '/' + date.getMonth() + '/' + date.getDay();
-                            template = template.replace(/\{+date+\}/, dateString);
-                        }
-                        else
-                        {
-                            template = template.replace(/\{+date+\}/, item.published_date);
-                        }
-                        template = template.replace(/\{+class_name+\}/, item.class_name);
-                        template = template.replace(/\{+url_alias+\}/, item.url_alias);
-                        template = template.replace(/\{+object_id+\}/, item.id);
-                        template = template.replace(/\{+node_id+\}/, item.node_id);
-
-                        var itemContainer = Y.Node.create(template);
-
-                        resultsTarget.appendChild(itemContainer);
-                    }
-
-                    resultsTarget.removeClass('loading');
-                }
-            }
+    var valueOf = function ( sel ) {
+        var nodes = document.querySelectorAll( sel ), node = nodes[0];
+        if ( !node ) return null;
+        if ( node.nodeName.toLowerCase() === 'input' && ( node.type === 'radio' || node.type === 'checkbox' ) ) {
+            var checked = Array.prototype.filter.call( nodes, function ( n ) { return n.checked; } )[0];
+            return checked ? checked.value : null;
         }
-
-        var getValueForSelector = function(sel)
-        {
-            var value, node = Y.one(sel);
-
-            if ( node )
-            {
-                if ( node.get('nodeName').toLowerCase() === 'input'
-                     && ( node.get('type') === 'radio' || node.get('type') === 'checkbox') )
-                {
-                    value = (Y.one(sel + ':checked') != null) ? Y.one(sel + ':checked').get('value') : null;
-                }
-                else if (node.get('nodeName').toLowerCase() == 'select'
-                                && node.hasAttribute('multiple'))
-                {
-                    value = [];
-                    node.get('options').each(function( option )
-                    {
-                        if ( option.get('selected') )
-                            value.push( option.get('value') );
-                    });
-                    value = value.join(',');
-                }
-                else
-                {
-                    value = node.get('value');
-                }
-            }
-
-            return value;
+        if ( node.nodeName.toLowerCase() === 'select' && node.multiple ) {
+            return Array.prototype.filter.call( node.options, function ( o ) { return o.selected; } ).map( function ( o ) { return o.value; } ).join( ',' );
         }
+        return node.value;
+    };
 
-        var performSearch = function()
-        {
-            var searchString = getValueForSelector(ret.cfg.searchstring);
-            var dateFormatType = ret.cfg.dateformattype !== undefined ? ret.cfg.dateformattype : 'shortdatetime';
+    function Search( cfg ) {
+        var results = document.querySelector( cfg.searchresults );
 
-            var value, data = 'SearchStr=' + searchString;
-            data += '&SearchLimit=' + getValueForSelector('[name=SearchLimit]');
-
-            if (value = getValueForSelector('[name=SearchOffset]'))
-                data += '&SearchOffset=' + value;
-
-            if (value = getValueForSelector('[name=SearchSectionID]'))
-                data += '&SearchSectionID=' + value;
-
-            if (value = getValueForSelector('[name=SearchDate]'))
-                data += '&SearchDate=' +  value;
-
-            if (value = getValueForSelector('[name=SearchContentClassAttributeID]'))
-                data += '&SearchContentClassAttributeID=' + value;
-
-            if (value = getValueForSelector('[name=SearchContentClassID]'))
-                data += '&SearchContentClassID=' + value;
-
-            if (value = getValueForSelector('[name=SearchContentClassIdentifier]'))
-                data += '&SearchContentClassIdentifier=' + value;
-
-            if (value = getValueForSelector('[name=SearchSubTreeArray]'))
-                data += '&SearchSubTreeArray=' + value;
-
-            if (value = getValueForSelector('[name=SearchTimestamp]'))
-                data += '&SearchTimestamp=' + value;
-
-            data += '&EncodingFormatDate=' + dateFormatType;
-
-            if ( ret.cfg.customSearchAttributes !== undefined )
-            {
-                for ( var i = 0, l = ret.cfg.customSearchAttributes.length; i < l; i++ )
-                {
-                    data += '&' + Y.one( ret.cfg.customSearchAttributes[i] ).get('name') + '=' + Y.one( ret.cfg.customSearchAttributes[i] ).get('value'); 
+        var show = function ( content ) {
+            if ( !results || !content || content.SearchResult === undefined ) return;
+            var html = '';
+            if ( !content.SearchResult.length && cfg.noresulttemplate ) {
+                html = cfg.noresulttemplate.replace( /\{+search_string+\}/, escape( content.SearchString ) );
+            }
+            content.SearchResult.forEach( function ( item ) {
+                var date = item.published_date;
+                if ( date === undefined ) {
+                    var d = new Date( item.published * 1000 );
+                    date = d.toLocaleString();
                 }
-            }
+                html += cfg.resulttemplate
+                    .replace( /\{+title+\}/, escape( item.name ) )
+                    .replace( /\{+date+\}/, escape( date ) )
+                    .replace( /\{+class_name+\}/, escape( item.class_name ) )
+                    .replace( /\{+url_alias+\}/, escape( item.url_alias ) )
+                    .replace( /\{+object_id+\}/, escape( item.id ) )
+                    .replace( /\{+node_id+\}/, escape( item.node_id ) );
+            } );
+            results.innerHTML = html;
+            results.classList.remove( 'loading' );
+            results.removeAttribute( 'aria-busy' );
+        };
 
-            var backendUri = ret.cfg.backendUri ? ret.cfg.backendUri : 'ezjsc::search' ;
+        var perform = function () {
+            var text = valueOf( cfg.searchstring );
+            if ( !text ) return;
+            var data = new URLSearchParams();
+            data.append( 'SearchStr', text );
+            data.append( 'SearchLimit', valueOf( '[name=SearchLimit]' ) || '10' );
+            [ 'SearchOffset', 'SearchSectionID', 'SearchDate', 'SearchContentClassAttributeID', 'SearchContentClassID',
+              'SearchContentClassIdentifier', 'SearchSubTreeArray', 'SearchTimestamp' ].forEach( function ( name ) {
+                var v = valueOf( '[name=' + name + ']' );
+                if ( v ) data.append( name, v );
+            } );
+            data.append( 'EncodingFormatDate', cfg.dateformattype || 'shortdatetime' );
+            ( cfg.customSearchAttributes || [] ).forEach( function ( sel ) {
+                var el = document.querySelector( sel );
+                if ( el ) data.append( el.getAttribute( 'name' ), el.value );
+            } );
+            if ( results ) { results.classList.add( 'loading' ); results.setAttribute( 'aria-busy', 'true' ); }
+            window.eZFlow.io.call( cfg.backendUri || 'ezjsc::search', data ).then( show ).catch( function () {
+                if ( results ) { results.classList.remove( 'loading' ); results.removeAttribute( 'aria-busy' ); }
+            } );
+        };
 
-            if(searchString !== '')
-            {
-                Y.io.ez(backendUri, {on: {success: successCallBack}, method: 'POST', data: data });
-            }
-        }
-
-        var handleClick = function(e)
-        {
-            performSearch();
-            e.preventDefault();
-        }
-
-        var handleKeyPress = function(e)
-        {
-            var key = e.which || e.keyCode;
-            if (key === 13)
-            {
-                performSearch();
-                e.halt();
-                return false;
-            }
-        }
-
-        Y.one(ret.cfg.searchbutton).on('click', handleClick);
-        Y.one(ret.cfg.searchstring).on('keypress', handleKeyPress);
+        var button = document.querySelector( cfg.searchbutton ), field = document.querySelector( cfg.searchstring );
+        if ( results ) results.setAttribute( 'aria-live', 'polite' );
+        if ( button ) button.addEventListener( 'click', function ( e ) { e.preventDefault(); perform(); } );
+        if ( field ) field.addEventListener( 'keydown', function ( e ) {
+            if ( e.key === 'Enter' ) { e.preventDefault(); e.stopPropagation(); perform(); }
+        } );
     }
-    ret.cfg = {};
 
-    ret.init = function()
-    {
-        var ins = YUI(YUI3_config).use('node', 'event', 'io-ez', yCallback);
-    }
-    
-    return ret;
-}();
+    var ret = { version: 2, cfg: {} };
+    ret.init = function () { var cfg = ret.cfg; window.eZFlow.ready( function () { Search( cfg ); } ); };
+    window.eZAJAXSearch = ret;
+
+    var keys = { searchstring: 'data-search-string', searchbutton: 'data-search-button', searchresults: 'data-search-results',
+                 dateformattype: 'data-date-format', resulttemplate: 'data-result-template', noresulttemplate: 'data-noresult-template',
+                 backendUri: 'data-backend-uri' };
+    window.eZFlow.ready( function () {
+        document.querySelectorAll( '[data-ezflow-ajaxsearch]' ).forEach( function ( box ) {
+            if ( box.getAttribute( 'data-ezflow-ajaxsearch-ready' ) ) return;
+            box.setAttribute( 'data-ezflow-ajaxsearch-ready', '1' );
+            var cfg = {};
+            Object.keys( keys ).forEach( function ( k ) { if ( box.hasAttribute( keys[k] ) ) cfg[k] = box.getAttribute( keys[k] ); } );
+            if ( box.hasAttribute( 'data-custom-search-attributes' ) ) {
+                try { cfg.customSearchAttributes = JSON.parse( box.getAttribute( 'data-custom-search-attributes' ) ); } catch ( e ) {}
+            }
+            Search( cfg );
+        } );
+    } );
+}() );

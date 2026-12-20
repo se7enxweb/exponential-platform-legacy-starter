@@ -1,8 +1,8 @@
 {
     "name": "se7enxweb/ezautosave",
-    "description": "Content editing autosave extension for eZ Publish legacy",
-    "type": "ezpublish-legacy-extension",
-    "license": "GPL-2.0",
+    "description": "Content editing autosave extension for Exponential Legacy",
+    "type": "exponential-extension",
+    "license": "GPL-2.0-or-later",
     "authors": [
         {
             "name": "Quoc-Huy Nguyen Dinh",
@@ -15,9 +15,15 @@
     ],
     "minimum-stability": "dev",
     "require": {
-        "se7enxweb/ezpublish-legacy-installer": "*"
+        "se7enxweb/exponential-legacy-installer": "^2.2.6",
+        "se7enxweb/expui": "^1.0.0.1"
+    },
+    "replace": {
+        "se7enxweb/ezautosave-ls": "self.version"
     },
     "extra": {
+        "exponential": { "status": "supported" },
+        "exponential-extension-name": "ezautosave",
         "ezpublish-legacy-extension-name": "ezautosave"
     }
 }

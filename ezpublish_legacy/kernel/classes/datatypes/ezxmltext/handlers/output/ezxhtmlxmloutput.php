@@ -2,6 +2,7 @@
 /**
  * File containing the eZXHTMLXMLOutput class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -121,6 +122,16 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
                              'renderHandler' => 'renderCustom',
                              'attrNamesTemplate' => array( 'name' => false ) ),
 
+    // Imported Ibexa docbook embeds (ezembed elements with xlink:href refs)
+    'ezembed'      => array( 'renderHandler' => 'renderAll',
+                             'attrNamesTemplate' => array( 'xlink:href' => 'href',
+                                                           'ezxhtml:class' => 'classification',
+                                                           'view' => 'embed_view' ) ),
+
+    // Imported Ibexa docbook paragraphs keep their css class
+    'para'         => array( 'renderHandler' => 'renderAll',
+                             'attrNamesTemplate' => array( 'ezxhtml:class' => 'classification' ) ),
+
     '#text'        => array( 'quickRender' => true,
                              'renderHandler' => 'renderText' )
     );
@@ -132,6 +143,21 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
         $ini = eZINI::instance('ezxml.ini');
         if ( $ini->variable( 'ezxhtml', 'RenderParagraphInTableCells' ) == 'disabled' )
             $this->RenderParagraphInTableCells = false;
+    }
+
+    /**
+     * Renders the stored XML. Every render numbers the headers from 1 again: the handler is kept on the field's
+     * content and asked again (a template that shows a field twice, an API answer that asks a field twice), and the
+     * same text must give the same anchors each time.
+     *
+     * @return string
+     */
+    function &outputText()
+    {
+        $this->HeaderCount = array();
+        $this->SectionLevelStack = array();
+        $output =& parent::outputText();
+        return $output;
     }
 
     function initHandlerSection( $element, &$attributes, &$siblingParams, &$parentParams )
@@ -158,8 +184,10 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
 
     function initHandlerHeader( $element, &$attributes, &$siblingParams, &$parentParams )
     {
-        $level = $parentParams['section_level'];
-        $this->HeaderCount[$level]++;
+        // A header outside any section (stored XML with another root) has no
+        // level yet: count it as the first level instead of raising warnings
+        $level = $parentParams['section_level'] ?? 0;
+        $this->HeaderCount[$level] = ( $this->HeaderCount[$level] ?? 0 ) + 1;
 
         // headers auto-numbering
         $i = 1;
@@ -169,7 +197,7 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
             if ( $i > 1 )
                 $headerAutoName .= "_";
 
-            $headerAutoName .= $this->HeaderCount[$i];
+            $headerAutoName .= $this->HeaderCount[$i] ?? 0;
             $i++;
         }
         $levelNumber = str_replace( "_", ".", $headerAutoName );
@@ -196,6 +224,8 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
             $linkID = $element->getAttribute( 'url_id' );
             if ( isset( $this->LinkArray[$linkID] ) )
                 $href = $this->LinkArray[$linkID];
+            else
+                eZDebug::writeWarning( "URL #$linkID doesn't exist", 'XML output handler: link' );
         }
         elseif ( $element->getAttribute( 'node_id' ) != null )
         {
@@ -261,6 +291,15 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
             $href = $element->getAttribute( 'href' );
         }
 
+        // The input parser refuses script links, but a URL row or an imported
+        // document can still carry one (also spelled with entities, tabs or
+        // leading spaces, which browsers ignore). Never hand it to the page.
+        if ( is_string( $href ) && eZXMLOutputHandler::isUnsafeURL( $href ) )
+        {
+            eZDebug::writeWarning( "Link with a script URL removed", 'XML output handler: link' );
+            $href = '#';
+        }
+
         if ( $element->getAttribute( 'anchor_name' ) != null )
         {
             $href .= '#' . $element->getAttribute( 'anchor_name' );
@@ -282,10 +321,37 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
 
         $tplSuffix = '';
         $objectID = $element->getAttribute( 'object_id' );
+
+        // Resolve object_remote_id to object_id for embedded media images.
+        $remoteID = $element->getAttribute( 'object_remote_id' );
+        if ( !$objectID && $remoteID )
+        {
+            $object = eZContentObject::fetchByRemoteID( $remoteID );
+            if ( $object && $object instanceof eZContentObject )
+            {
+                $objectID = $object->attribute( 'id' );
+                unset( $attributes['object_remote_id'] );
+            }
+            else
+            {
+                eZDebug::writeWarning( "Can't fetch remote object $remoteID", "XML output handler: embed" );
+                return $ret;
+            }
+        }
+
         if ( $objectID &&
              !empty( $this->ObjectArray["$objectID"] ) )
         {
             $object = $this->ObjectArray["$objectID"];
+        }
+        elseif ( $objectID )
+        {
+            $object = eZContentObject::fetch( $objectID );
+            if ( !$object || !( $object instanceof eZContentObject ) )
+            {
+                eZDebug::writeWarning( "Can't fetch object #$objectID", "XML output handler: embed" );
+                return $ret;
+            }
         }
         else
         {
@@ -295,6 +361,14 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
                 if ( isset( $this->NodeArray[$nodeID] ) )
                 {
                     $node = $this->NodeArray[$nodeID];
+                }
+                else
+                {
+                    $node = eZContentObjectTreeNode::fetch( $nodeID );
+                }
+
+                if ( $node instanceof eZContentObjectTreeNode )
+                {
                     $objectID = $node->attribute( 'contentobject_id' );
                     $object = $node->object();
                     $tplSuffix = '_node';
@@ -309,7 +383,7 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
 
         if ( !isset( $object ) || !$object || !( $object instanceof eZContentObject ) )
         {
-            eZDebug::writeWarning( "Can't fetch object #$objectID", "XML output handler: embed" );
+            eZDebug::writeWarning( "Can't fetch object #" . ( $objectID ? $objectID : '' ), "XML output handler: embed" );
             return $ret;
         }
         if ( $object->attribute( 'status' ) != eZContentObject::STATUS_PUBLISHED )
@@ -396,7 +470,7 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
     {
         // Backing up the section_level, headings' level should be restarted inside tables.
         // @see http://issues.ez.no/11536
-        $this->SectionLevelStack[] = $parentParams['section_level'];
+        $this->SectionLevelStack[] = $parentParams['section_level'] ?? 0;
         $parentParams['section_level'] = 0;
 
         // Numbers of rows and cols are lower by 1 for back-compatibility.
@@ -408,7 +482,8 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
            $lastRow = $lastRow->previousSibling;
         }
 
-        $colCount = self::childTagCount( $lastRow );
+        // a table without any row has no columns (childTagCount() requires an element)
+        $colCount = $lastRow ? self::childTagCount( $lastRow ) : 0;
 
         if ( $colCount )
             $colCount--;
@@ -489,7 +564,15 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
 
     function initHandlerCustom( $element, &$attributes, &$siblingParams, &$parentParams )
 {
-        $ret = array( 'template_name' => $attributes['name'] );
+        // The custom tag name becomes a template file name: only a plain
+        // name, never a path (../) or nothing at all
+        $name = $attributes['name'] ?? '';
+        if ( !is_string( $name ) || !preg_match( '/^[A-Za-z0-9_-]+$/', $name ) )
+        {
+            eZDebug::writeWarning( "Custom tag without a valid name is not rendered", 'XML output handler: custom' );
+            return array( 'no_render' => true );
+        }
+        $ret = array( 'template_name' => $name );
         return $ret;
     }
 
@@ -669,10 +752,14 @@ class eZXHTMLXMLOutput extends eZXMLOutputHandler
                 // spaces before or after a line element are irrelevant
                 return array( true, '' );
             }
-            $text = htmlspecialchars( $element->textContent );
+            $text = htmlspecialchars( $element->textContent, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
             $text = str_replace( array( '&amp;nbsp;', "\xC2\xA0" ), '&nbsp;', $text);
-            // Get rid of linebreak and spaces stored in xml file
-            $text = str_replace( "\n", '', $text );
+            // Get rid of linebreak and spaces stored in xml file; inside
+            // imported docbook literallayout they are significant line breaks.
+            if ( $element->parentNode && $element->parentNode->localName === 'literallayout' )
+                $text = str_replace( "\n", "<br/>", $text );
+            else
+                $text = str_replace( "\n", '', $text );
 
             if ( $this->AllowMultipleSpaces )
                 $text = str_replace( '  ', ' &nbsp;', $text );

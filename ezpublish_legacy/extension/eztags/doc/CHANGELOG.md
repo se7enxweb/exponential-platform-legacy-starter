@@ -1,5 +1,91 @@
 # eZ Tags extension changelog
 
+## 2.4.37 (2026-12-05)
+
+* Fixed: tests/eztagsapioperationstest.php declares its stand-in of expApiOperationProvider with eval, so the kernel's
+  autoload generator no longer maps the interface to the script. On a kernel without the operation catalogue the first
+  interface_exists( 'expApiOperationProvider' ) ran the script and ended the process, which stopped the PHPUnit runs of
+  other extensions (cjw_newsletter's CI since 2.4.36).
+
+## 2.4.36 (2026-12-04)
+
+* Added: The feature set taxonomy of the Exponential API contract (doc/taxonomy-api.md): a tag with its path, synonyms
+  and translations, a lazy tree, autocomplete over keywords and synonyms, tagged content and related content weighted by
+  how rare the shared tags are, over REST and GraphQL. Needs tags/read; off until a siteaccess sets
+  EnabledSetList[]=taxonomy; nothing changes on a kernel without the operation catalogue.
+
+## 2.4.32 (2026-11-19)
+
+* Fixed: The latest tags of the dashboard are the ten newest on MongoDB, instead of every tag: fetchList() on MongoDB read the count of a limit given as "length" only, and the dashboard asks with "limit".
+
+## 2.4.31 (2026-10-29)
+
+* Updated: Installs on PHP 7.4 (composer.json requires PHP 7.4 or later).
+
+## 2.4.30 (2026-10-29)
+
+* Updated: One copyright notice, Exponential Foundation and 7x.
+
+## 2.4.29 (2026-10-29)
+
+* Updated: The admin stylesheets use the shared admin tokens for weights, durations, radii, table headers and muted text, with the old values as fallbacks where a design has no tokens.
+
+## 2.4.28 (2026-10-28)
+
+* Added: Translations into 110 more languages: afr-ZA, aka-GH, amh-ET, ara-SA, arc-IQ, asm-IN, aze-AZ, bel-BY, ben-BD,
+  bho-IN, bod-CN, bos-BA, bul-BG, cat-ES, ceb-PH, che-RU, chi-CN, chi-TW, ckb-IQ, cym-GB, dsb-DE, ell-GR, eng-AU,
+  est-EE, eus-ES, fas-IR, fil-PH, fin-FI, ful-SN, gla-GB, gle-IE, glg-ES, guj-IN, hau-NG, haw-US, hin-IN, hun-HU,
+  huy-IL, hye-AM, ibo-NG, ind-ID, isl-IS, jav-ID, jpn-JP, kal-GL, kan-IN, kat-GE, kaz-KZ, khm-KH, kik-KE, kin-RW,
+  kir-KG, kor-KR, kur-TR, lao-LA, lav-LV, lin-CD, lit-LT, ltz-LU, lug-UG, mai-IN, mal-IN, mar-IN, mkd-MK, mlg-MG,
+  mlt-MT, mon-MN, mri-NZ, msa-MY, mya-MM, nep-NP, ori-IN, orm-ET, pan-IN, pcm-NG, pnb-PK, por-PT, pus-AF, ron-RO,
+  run-BI, rus-RU, ser-SR, sin-LK, slk-SK, slv-SI, sna-ZW, snd-PK, som-SO, sqi-AL, srp-RS, sun-ID, swa-KE, syr-IQ,
+  tam-IN, tat-RU, tel-IN, tgk-TJ, tha-TH, tir-ET, tuk-TM, uig-CN, ukr-UA, urd-PK, uzb-UZ, vie-VN, wol-SN, xho-ZA,
+  yid-US, yor-NG and zul-ZA.
+* Updated: The eng-US, fre-FR and ger-DE translations are complete.
+
+## 2.4.27 (2026-10-26)
+
+* Updated: The admin scripts move to ClassicBackendJavaScriptList, admin4 loads no jQuery for eztags, from ekked's
+  pull request #5.
+* Updated: The tag field, the tag picker, the tag trees and the children table run in admin4 without jQuery, from
+  ekked's pull request #3.
+* Fixed: Translations that contradicted their language guide: wrong meanings, glossary breaches, forms of address,
+  typos and English left in the text, from ekked's pull request #4.
+* Fixed: The backdrop of admin4's tag picker darkens the page in the dark mode too.
+
+## 2.4.26 (2026-10-24)
+
+* `composer.json` also replaces `se7enxweb/eztags-ls`, this extension's old package name, which is abandoned on
+  Packagist with `se7enxweb/eztags` as its replacement. A project that still requires the old name resolves to this
+  package alone, and the abandoned name stays out of `composer.lock`, so `composer audit` has nothing to report.
+* `ezinfo.php` and `extension.xml` state version 2.4.26. No code, setting or database change.
+
+## 2.4.25 (2026-10-24)
+
+* `composer.json` replaces `ezsystems/eztags-ls`. Both packages install into `extension/eztags`; a project that
+  required this package (Exponential 6.0.15 does) and also pulled `ezsystems/eztags-ls` (site-legacy-bundle 2.0.0
+  and 2.1.0 do) got both, the second unpacked over the first. The mix of 2.3 and 2.4 files broke the tags tree
+  menu of the admin (500) and sent `MOD()` to the database, which SQLite does not know, so editing content with
+  a tags field failed there. Composer now takes this package for every `ezsystems/eztags-ls` constraint up to
+  its own version and installs one copy.
+
+## 2.4.24 (2026-10-21)
+
+* The Tags tab of the administration shows an icon: `[Topmenu_eztags]` in `settings/menu.ini.append.php` sets
+  `Icon=tags`, which the admin4 design draws before the tab's name (a name of design.ini `[AdminDesignSettings]
+  IconList[]`). Designs that draw no icons ignore it.
+* `README.md` is a complete guide: what the extension does, requirements, installation with Composer and by hand,
+  every setting of `eztags.ini`, the admin tab, the datatype's class options, the fetch functions, attribute
+  filters (including `TagsAttributeAndMultipleFilter` and `TagsTreeAttributeFilter`), template operators and the
+  `taglink` custom tag with examples, the policy functions, the ezkeyword converter, upgrading, known limits and
+  troubleshooting.
+* `composer.json` has keywords, the homepage, issue and source links, requires PHP 8.0 or later, suggests
+  se7enxweb/ezfind, names 7x as maintainer, sets `installer-name` and aliases dev-master to 2.4.x-dev.
+  `ezinfo.php` has a `public static info()`, and `ezinfo.php` and `extension.xml` state version 2.4.24.
+
+The changes between 2.2.2 and 2.4.23 are in the commit history and in the release notes on
+https://github.com/se7enxweb/eztags/releases.
+
 ## 2.2.2 (11.01.2018)
 
 * Fix error in the logs for tag suggestions (Thanks Gaetano Giunta)

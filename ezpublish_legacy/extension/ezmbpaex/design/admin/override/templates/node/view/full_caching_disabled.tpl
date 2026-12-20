@@ -13,8 +13,8 @@
 {* DESIGN: Header START *}<div class="box-header">
 
 {def $js_class_languages = $node.object.content_class.prioritized_languages_js_array
-     $disable_another_language = cond( eq( 0, count( $node.object.content_class.can_create_languages ) ),"'edit-class-another-language'", '-1' )
-     $disabled_sub_menu = "['class-createnodefeed', 'class-removenodefeed']"
+     $disable_another_language = cond( eq( 0, count( $node.object.content_class.can_create_languages ) ),'"edit-class-another-language"', '-1' )
+     $disabled_sub_menu = '["class-createnodefeed", "class-removenodefeed"]'
      $hide_status = ''}
 
 {if $node.is_invisible}
@@ -26,16 +26,18 @@
     {def $create_rss_access = fetch( 'user', 'has_access_to', hash( 'module', 'rss', 'function', 'edit' ) )}
     {if $create_rss_access}
         {if fetch( 'rss', 'has_export_by_node', hash( 'node_id', $node.node_id ) )}
-            {set $disabled_sub_menu = "'class-createnodefeed'"}
+            {set $disabled_sub_menu = '"class-createnodefeed"'}
         {else}
-            {set $disabled_sub_menu = "'class-removenodefeed'"}
+            {set $disabled_sub_menu = '"class-removenodefeed"'}
         {/if}
     {/if}
 {/if}
 
-<h1 class="context-title"><a href={concat( '/class/view/', $node.object.contentclass_id )|ezurl} onclick="ezpopmenu_showTopLevel( event, 'ClassMenu', ez_createAArray( new Array( '%classID%', {$node.object.contentclass_id}, '%objectID%', {$node.contentobject_id}, '%nodeID%', {$node.node_id}, '%currentURL%', '{$node.url|wash( javascript )}', '%languages%', {$js_class_languages} ) ), '{$node.class_name|wash(javascript)}', {$disabled_sub_menu}, {$disable_another_language} ); return false;">{$node.class_identifier|class_icon( normal, $node.class_name )}</a>&nbsp;{$node.name|wash}&nbsp;[{$node.class_name|wash}]&nbsp;{$hide_status}</h1>
+<h1 class="context-title"><a href={concat( '/class/view/', $node.object.contentclass_id )|ezurl} data-mbpaex-menu-open="ClassMenu" data-mbpaex-menu-values="{json_encode( hash( '%classID%', $node.object.contentclass_id, '%objectID%', $node.contentobject_id, '%nodeID%', $node.node_id, '%currentURL%', $node.url ) )|wash}" data-mbpaex-menu-languages="{$js_class_languages|wash}" data-mbpaex-menu-title="{$node.class_name|wash}" data-mbpaex-menu-disable="{$disabled_sub_menu|wash}" data-mbpaex-menu-disable-item="{$disable_another_language|wash}">{$node.class_identifier|class_icon( normal, $node.class_name )}</a>&nbsp;{$node.name|wash}&nbsp;[{$node.class_name|wash}]&nbsp;{$hide_status}</h1>
 
 {undef $js_class_languages $disable_another_language $disabled_sub_menu $hide_status}
+{* the class menu of the title's icon: ezmbpaex_admin.js (no inline code) *}
+{ezscript( array( 'ezmbpaex_admin.js' ) )}
 
 {* DESIGN: Mainline *}<div class="header-mainline"></div>
 
@@ -46,7 +48,7 @@
 
 <div class="context-information">
 <p class="left modified">{'Last modified'|i18n( 'design/admin/node/view/full' )}: {$node.object.modified|l10n(shortdatetime)}, <a href={$node.object.current.creator.main_node.url_alias|ezurl}>{$node.object.current.creator.name|wash}</a> ({'Node ID'|i18n( 'design/admin/node/view/full' )}: {$node.node_id}, {'Object ID'|i18n( 'design/admin/node/view/full' )}: {$node.object.id})</p>
-<p class="right translation">{$node.object.current_language_object.locale_object.intl_language_name}&nbsp;<img src="{$node.object.current_language|flag_icon}" alt="{$language_code|wash()}" style="vertical-align: middle;" /></p>
+<p class="right translation">{$node.object.current_language_object.locale_object.intl_language_name}&nbsp;<img src="{$node.object.current_language|flag_icon}" alt="{$language_code|wash()}" class="a4-flag" /></p>
 <div class="break"></div>
 </div>
 
@@ -75,7 +77,7 @@
     {if and(eq( $languages|count, 1 ), is_set( $languages[0] ) )}
             <input name="ContentObjectLanguageCode" value="{$languages[0].locale}" type="hidden" />
     {else}
-            <select name="ContentObjectLanguageCode">
+            <select name="ContentObjectLanguageCode" aria-label="{'Language to edit'|i18n( 'design/admin/node/view/full' )|wash}">
             {foreach $node.object.can_edit_languages as $language}
                        <option value="{$language.locale|wash}"{if $language.locale|eq($node.object.current_language)} selected="selected"{/if}>{$language.name|wash}</option>
             {/foreach}
@@ -86,7 +88,7 @@
     {/if}
     <input class="button" type="submit" name="EditButton" value="{'Edit'|i18n( 'design/admin/node/view/full' )}" title="{'Edit the contents of this item.'|i18n( 'design/admin/node/view/full' )}" />
 {else}
-    <select name="ContentObjectLanguageCode" disabled="disabled">
+    <select name="ContentObjectLanguageCode" disabled="disabled" aria-label="{'Language to edit'|i18n( 'design/admin/node/view/full' )|wash}">
         <option value="">{'Not available'|i18n( 'design/admin/node/view/full')}</option>
     </select>
     <input class="button-disabled" type="submit" name="EditButton" value="{'Edit'|i18n( 'design/admin/node/view/full' )}" title="{'You do not have permission to edit this item.'|i18n( 'design/admin/node/view/full' )}" disabled="disabled" />

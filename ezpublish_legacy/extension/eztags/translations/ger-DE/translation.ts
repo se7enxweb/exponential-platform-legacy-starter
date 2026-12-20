@@ -2,6 +2,33 @@
 <!DOCTYPE TS>
 <TS version="2.0" language="de_DE" sourcelanguage="en">
 <context>
+    <name>design/admin/parts/user/menu</name>
+    <message>
+        <source>Change the left menu width to small size.</source>
+        <translation>Inhalts-Struktur schmal anzeigen.</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>Schmal</translation>
+    </message>
+    <message>
+        <source>Medium</source>
+        <translation>Mittel</translation>
+    </message>
+    <message>
+        <source>Change the left menu width to large size.</source>
+        <translation>Inhalts-Struktur breit anzeigen.</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>Breit</translation>
+    </message>
+    <message>
+        <source>Change the left menu width to medium size.</source>
+        <translation>Inhalts-Struktur mittelbreit anzeigen.</translation>
+    </message>
+</context>
+<context>
     <name>extension/eztags/datatypes</name>
     <message>
         <source>Tags</source>
@@ -65,15 +92,15 @@
     </message>
     <message>
         <source>Edit view</source>
-        <translation type="unfinished"></translation>
+        <translation>Bearbeitungsansicht</translation>
     </message>
     <message>
         <source>Default view</source>
-        <translation type="unfinished"></translation>
+        <translation>Standardansicht</translation>
     </message>
     <message>
         <source>Select view</source>
-        <translation type="unfinished"></translation>
+        <translation>Ansicht auswählen</translation>
     </message>
     <message>
         <source>Maximum number of allowed tags</source>
@@ -123,6 +150,14 @@
         <source>OK</source>
         <translation>OK</translation>
     </message>
+    <message>
+        <source>Find a tag to add</source>
+        <translation>Schlagwort zum Hinzufügen suchen</translation>
+    </message>
+    <message>
+        <source>Choose a tag</source>
+        <translation>Schlagwort auswählen</translation>
+    </message>
 </context>
 <context>
     <name>extension/eztags/errors</name>
@@ -164,6 +199,14 @@
     <message>
         <source>No tags</source>
         <translation>Keine Schlagwörter</translation>
+    </message>
+    <message>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+    <message>
+        <source>Show Tags attributes overview.</source>
+        <translation>Übersicht der Tags-Attribute anzeigen.</translation>
     </message>
 </context>
 <context>
@@ -266,7 +309,7 @@
     </message>
     <message>
         <source>Are you sure you want to move selected tags?</source>
-        <translation>Sind Sie sicher, dass sie die ausgewählten Schlagwörter verschieben wollen?</translation>
+        <translation>Sind Sie sicher, dass Sie die ausgewählten Schlagwörter verschieben wollen?</translation>
     </message>
     <message>
         <source>Tag</source>
@@ -733,6 +776,34 @@
         <source>No tags found.</source>
         <translation>Keine Schlagwörter gefunden.</translation>
     </message>
+    <message>
+        <source>Edit</source>
+        <translation>Bearbeiten</translation>
+    </message>
+    <message>
+        <source>Show all content related to tag</source>
+        <translation>Alle Inhalte zu diesem Tag anzeigen</translation>
+    </message>
+    <message>
+        <source>List of content related to tag %tag (%count):</source>
+        <translation>Liste der Inhalte zum Tag %tag (%count):</translation>
+    </message>
+    <message>
+        <source>Visibility</source>
+        <translation>Sichtbarkeit</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Versteckt</translation>
+    </message>
+    <message>
+        <source>Hidden by superior</source>
+        <translation>Vom übergeordneten Element versteckt</translation>
+    </message>
+    <message>
+        <source>Visible</source>
+        <translation>Sichtbar</translation>
+    </message>
 </context>
 <context>
     <name>extension/eztags/warnings</name>
@@ -750,6 +821,28 @@
     <message>
         <source>objects tagged with '%keyword'</source>
         <translation>Objekte mit '%keyword' verschlagwortet</translation>
+    </message>
+    <message>
+        <source>%count objects tagged with &apos;%keyword&apos;</source>
+        <translation>%count Objekte mit &apos;%keyword&apos; verschlagwortet</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/pagelayout</name>
+    <message>
+        <source>Tags</source>
+        <translation>Schlagwörter</translation>
+    </message>
+    <message>
+        <source>Tags dashboard</source>
+        <translation>Schlagwort Dashboard</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/navigationpart</name>
+    <message>
+        <source>eZ Tags</source>
+        <translation>eZ Tags</translation>
     </message>
 </context>
 </TS>

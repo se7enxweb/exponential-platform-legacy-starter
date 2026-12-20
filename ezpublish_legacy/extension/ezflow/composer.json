@@ -1,7 +1,7 @@
 {
     "name": "se7enxweb/ezflow",
     "description": "eZ Publish Legacy Flow extension",
-    "type": "ezpublish-legacy-extension",
+    "type": "exponential-extension",
     "license": "GPL-2.0-or-later",
     "authors": [
         {
@@ -11,14 +11,19 @@
     ],
     "minimum-stability": "dev",
     "require": {
-        "se7enxweb/ezpublish-legacy-installer": "*"
+        "se7enxweb/exponential-legacy-installer": "^2.2.6"
+    },
+    "replace": {
+        "se7enxweb/ezflow-ls-extension": "self.version"
     },
     "suggest": {
-        "se7enxweb/ezwt-ls-extension": "~5.3",
-        "se7enxweb/ezgmaplocation-ls-extension": "~5.3",
-        "se7enxweb/ezstarrating-ls-extension": "~5.3"
+        "se7enxweb/expwt": "~0.1.1",
+        "se7enxweb/ezgmaplocation": "~6.1",
+        "se7enxweb/ezstarrating": "~6.0.16"
     },
     "extra": {
+        "exponential": { "status": "deprecated", "replaced-by": "se7enxweb/explayouts" },
+        "exponential-extension-name": "ezflow",
         "ezpublish-legacy-extension-name": "ezflow"
     }
 }

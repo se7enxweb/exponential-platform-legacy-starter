@@ -6,15 +6,16 @@
 
 class ezupdateInfo
 {
-	public static function info() {
-		return array(
-			'Name'      => '<a href="https://github.com/se7enxweb/ezupdate">eZ Update : Composer Updater</a>',
-			'Version'   => '1.0.1',
-			'Author'    => '7x',
-			'Copyright' => 'Copyright &copy; 1999 - ' . date( 'Y' ) . ' <a href="https://se7enx.com" target="blank">7x</a>',
-                        'License' => "GNU General Public License v2",
-                        'info_url'  => 'https://github.com/se7enxweb/ezupdate'
-                        
-		);
-	}
+    public static function info()
+    {
+        return array(
+            'Name'      => '<a href="https://github.com/se7enxweb/ezupdate">eZ Update : Composer and package servers</a>',
+            'Version'   => '1.1.33',
+            'Official status'   => 'Supported',
+            'Author'    => '7x',
+            'Copyright' => 'Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.',
+            'License'   => "GNU General Public License v2.0 (or any later version)",
+            'Info_url'  => 'https://github.com/se7enxweb/ezupdate'
+        );
+    }
 }

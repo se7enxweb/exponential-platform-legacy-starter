@@ -17,7 +17,7 @@
     </message>
     <message>
         <source>MIME type</source>
-        <translation>MIME type</translation>
+        <translation>Tipo MIME</translation>
     </message>
     <message>
         <source>Size</source>
@@ -61,6 +61,10 @@
     <message>
         <source>Close without saving</source>
         <translation>Chiudi senza salvare</translation>
+    </message>
+    <message>
+        <source>If you leave without saving, all your modifications will be definitely lost</source>
+        <translation>Se esci senza salvare, tutte le modifiche andranno perse definitivamente</translation>
     </message>
     <message>
         <source>Quit</source>
@@ -112,7 +116,7 @@
     </message>
     <message>
         <source>Watermarks</source>
-        <translation>Watermarks</translation>
+        <translation>Filigrane</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -160,7 +164,7 @@
     </message>
     <message>
         <source>Watermark</source>
-        <translation>Watermark</translation>
+        <translation>Filigrana</translation>
     </message>
     <message>
         <source>Effects</source>

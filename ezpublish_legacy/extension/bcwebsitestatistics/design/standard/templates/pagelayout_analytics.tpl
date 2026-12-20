@@ -37,8 +37,6 @@
     @import url({"stylesheets/pagelayout.css"|ezdesign(no)});
     @import url({"stylesheets/content.css"|ezdesign(no)});
     @import url({"stylesheets/websitetoolbar.css"|ezdesign(no)});
-    @import url({ezini('StylesheetSettings','ClassesCSS','design.ini')|ezroot(no)});
-    @import url({ezini('StylesheetSettings','SiteCSS','design.ini')|ezroot(no)});
     {foreach ezini( 'StylesheetSettings', 'CSSFileList', 'design.ini' ) as $css_file}
     @import url({concat( 'stylesheets/', $css_file )|ezdesign});
     {/foreach}
@@ -177,20 +175,20 @@
     </div>
     <div id="searchbox">
       <form action={"/content/search"|ezurl}>
-        <label for="searchtext" class="hide">Search text:</label>
+        <label for="searchtext" class="hide">{'Search text:'|i18n( 'design/ezwebin/pagelayout' )}</label>
         {if eq( $ui_context, 'edit' )}
         <input id="searchtext" name="SearchText" type="text" value="" size="12" disabled="disabled" />
-        <input id="searchbutton" class="button-disabled" type="submit" value="{'Search'|i18n('design/ezwebin/pagelayout')}" alt="Submit" disabled="disabled" />
+        <input id="searchbutton" class="button-disabled" type="submit" value="{'Search'|i18n('design/ezwebin/pagelayout')}" alt="{'Submit'|i18n( 'design/ezwebin/pagelayout' )}" disabled="disabled" />
         {else}
         <input id="searchtext" name="SearchText" type="text" value="" size="12" />
-        <input id="searchbutton" class="button" type="submit" value="{'Search'|i18n('design/ezwebin/pagelayout')}" alt="Submit" />
+        <input id="searchbutton" class="button" type="submit" value="{'Search'|i18n('design/ezwebin/pagelayout')}" alt="{'Submit'|i18n( 'design/ezwebin/pagelayout' )}" />
             {if eq( $ui_context, 'browse' )}
              <input name="Mode" type="hidden" value="browse" />
             {/if}
         {/if}
       </form>
     </div>
-    <p class="hide"><a href="#main">Skip to main content</a></p>
+    <p class="hide"><a href="#main">{'Skip to main content'|i18n( 'design/ezwebin/pagelayout' )}</a></p>
   </div>
   <!-- Header area: END -->
 
@@ -282,14 +280,11 @@
 </div>
 <!-- Complete page area: END -->
 
+{* The footer script of the design object is a file (bc_ga_script_url()), not an inline script *}
 {if $pagedesign.data_map.footer_script.has_content}
-<script language="javascript" type="text/javascript">
-<!--
-
-    {$pagedesign.data_map.footer_script.content}
-
--->
-</script>
+    {def $bc_footer_script_url = $pagedesign.data_map.footer_script.content|bc_ga_script_url()}
+    {if $bc_footer_script_url}<script type="text/javascript" src="{$bc_footer_script_url}"></script>{/if}
+    {undef $bc_footer_script_url}
 {/if}
 {/cache-block}
 

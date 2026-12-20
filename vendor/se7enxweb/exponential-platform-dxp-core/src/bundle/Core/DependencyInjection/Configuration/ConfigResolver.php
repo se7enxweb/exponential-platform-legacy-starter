@@ -7,10 +7,12 @@
 
 namespace Ibexa\Bundle\Core\DependencyInjection\Configuration;
 
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\MVC\Exception\ParameterNotFoundException;
 use Ibexa\Core\MVC\Symfony\Configuration\VersatileScopeInterface;
 use Ibexa\Core\MVC\Symfony\SiteAccess;
 use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessAware;
+use LogicException;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -32,24 +34,33 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * 1. "global"
  * 2. SiteAccess name
  * 3. "default"
+ *
+ * Kept as a backward compatibility layer: upstream removed this class in 5.0
+ * (IBX-11951), but bundles built for earlier 5.0 releases still import it,
+ * mostly for ConfigResolver::SCOPE_DEFAULT and ConfigResolver::SCOPE_GLOBAL.
+ * Both constants are now inherited from ConfigResolverInterface, so every
+ * existing reference keeps resolving to the same value.
+ *
+ * @deprecated since Exponential Platform DXP 5.0, to be removed in 6.0.
+ *             Use {@see ConfigResolverInterface}
+ *             for the SCOPE_* constants and the "ibexa.config.resolver" service
+ *             ({@see ChainConfigResolver})
+ *             to resolve settings.
  */
 class ConfigResolver implements VersatileScopeInterface, SiteAccessAware
 {
-    public const SCOPE_GLOBAL = 'global';
-    public const SCOPE_DEFAULT = 'default';
-
     public const UNDEFINED_STRATEGY_EXCEPTION = 1;
     public const UNDEFINED_STRATEGY_NULL = 2;
 
     protected ContainerInterface $container;
 
-    /** @var \Ibexa\Core\MVC\Symfony\SiteAccess */
+    /** @var SiteAccess|null */
     protected $siteAccess;
 
-    /** @var \Psr\Log\LoggerInterface */
+    /** @var LoggerInterface */
     protected $logger;
 
-    /** @var array Siteaccess groups, indexed by siteaccess name */
+    /** @var array<string, string[]> Siteaccess groups, indexed by siteaccess name */
     protected $groupsBySiteAccess;
 
     /** @var string */
@@ -61,12 +72,12 @@ class ConfigResolver implements VersatileScopeInterface, SiteAccessAware
     /** @var int */
     protected $undefinedStrategy;
 
-    /** @var array[] List of blame => [params] loaded while siteAccess->matchingType was 'uninitialized' */
+    /** @var array<string, string[]> List of blame => [params] loaded while siteAccess->matchingType was 'uninitialized' */
     private $tooEarlyLoadedList = [];
 
     /**
-     * @param \Psr\Log\LoggerInterface|null $logger
-     * @param array $groupsBySiteAccess SiteAccess groups, indexed by siteaccess.
+     * @param LoggerInterface|null $logger
+     * @param array<string, string[]> $groupsBySiteAccess SiteAccess groups, indexed by siteaccess.
      * @param string $defaultNamespace The default namespace
      * @param int $undefinedStrategy Strategy to use when encountering undefined parameters.
      *                               Must be one of
@@ -87,7 +98,7 @@ class ConfigResolver implements VersatileScopeInterface, SiteAccessAware
         $this->undefinedStrategy = $undefinedStrategy;
     }
 
-    public function setSiteAccess(?SiteAccess $siteAccess = null)
+    public function setSiteAccess(?SiteAccess $siteAccess = null): void
     {
         $this->siteAccess = $siteAccess;
     }
@@ -102,7 +113,7 @@ class ConfigResolver implements VersatileScopeInterface, SiteAccessAware
      *
      * @param int $undefinedStrategy
      */
-    public function setUndefinedStrategy($undefinedStrategy)
+    public function setUndefinedStrategy($undefinedStrategy): void
     {
         $this->undefinedStrategy = $undefinedStrategy;
     }
@@ -115,8 +126,11 @@ class ConfigResolver implements VersatileScopeInterface, SiteAccessAware
         return $this->undefinedStrategy;
     }
 
-    public function hasParameter(string $paramName, ?string $namespace = null, ?string $scope = null): bool
-    {
+    public function hasParameter(
+        string $paramName,
+        ?string $namespace = null,
+        ?string $scope = null
+    ): bool {
         $namespace = $namespace ?: $this->defaultNamespace;
         $scope = $scope ?: $this->getDefaultScope();
 
@@ -146,10 +160,13 @@ class ConfigResolver implements VersatileScopeInterface, SiteAccessAware
     /**
      * @return mixed
      *
-     * @throws \Ibexa\Core\MVC\Exception\ParameterNotFoundException
+     * @throws ParameterNotFoundException
      */
-    public function getParameter(string $paramName, ?string $namespace = null, ?string $scope = null)
-    {
+    public function getParameter(
+        string $paramName,
+        ?string $namespace = null,
+        ?string $scope = null
+    ) {
         $this->logTooEarlyLoadedListIfNeeded($paramName);
 
         $namespace = $namespace ?: $this->defaultNamespace;
@@ -213,7 +230,15 @@ class ConfigResolver implements VersatileScopeInterface, SiteAccessAware
 
     public function getDefaultScope(): string
     {
-        return $this->defaultScope ?: $this->siteAccess->name;
+        if ($this->defaultScope) {
+            return $this->defaultScope;
+        }
+
+        if ($this->siteAccess === null) {
+            throw new LogicException('No default scope set and no SiteAccess injected; call setSiteAccess() or setDefaultScope() first.');
+        }
+
+        return $this->siteAccess->name;
     }
 
     /**
@@ -224,12 +249,12 @@ class ConfigResolver implements VersatileScopeInterface, SiteAccessAware
         $this->defaultScope = $scope;
 
         // On scope change check if siteaccess has been updated so we can log warnings if there are any
-        if ($this->siteAccess->matchingType !== 'uninitialized') {
+        if ($this->siteAccess?->matchingType !== 'uninitialized') {
             $this->warnAboutTooEarlyLoadedParams();
         }
     }
 
-    private function warnAboutTooEarlyLoadedParams()
+    private function warnAboutTooEarlyLoadedParams(): void
     {
         if (empty($this->tooEarlyLoadedList)) {
             return;
@@ -252,16 +277,14 @@ class ConfigResolver implements VersatileScopeInterface, SiteAccessAware
 
     /**
      * If in run-time debug mode, before SiteAccess is initialized, log getParameter() usages when considered "unsafe".
-     *
-     * @return string
      */
-    private function logTooEarlyLoadedListIfNeeded($paramName)
+    private function logTooEarlyLoadedListIfNeeded(string $paramName): void
     {
         if ($this->container instanceof ContainerBuilder) {
             return;
         }
 
-        if ($this->siteAccess->matchingType !== 'uninitialized') {
+        if ($this->siteAccess?->matchingType !== 'uninitialized') {
             return;
         }
 
@@ -288,7 +311,7 @@ class ConfigResolver implements VersatileScopeInterface, SiteAccessAware
             // Extract service name from first service matching getXXService pattern
             if (\strpos($t['function'], 'get') === 0 && \strrpos($t['function'], 'Service') === \strlen($t['function']) - 7) {
                 $potentialClassName = \substr($t['function'], 3, -7);
-                $serviceName = \strtolower(\preg_replace('/\B([A-Z])/', '_$1', \str_replace('_', '.', $potentialClassName)));
+                $serviceName = \strtolower(\preg_replace('/\B([A-Z])/', '_$1', \str_replace('_', '.', $potentialClassName)) ?? '');
 
                 // This (->setter('$dynamic_param$')) is safe as the system is able to update it on scope changes, abort
                 if (isset($updatableServices[$serviceName])) {
@@ -301,7 +324,10 @@ class ConfigResolver implements VersatileScopeInterface, SiteAccessAware
 
                 // Possible exception: Class name based services, can't be resolved as namespace is omitted from
                 // compiled function. In this case we won't know if it was updateable and "safe", so we warn to be sure
-                if (!in_array($serviceName, $resettableServiceIds, true) && !$container->has($serviceName)) {
+                if (
+                    !(\is_array($resettableServiceIds) && \in_array($serviceName, $resettableServiceIds, true))
+                    && !$container->has($serviceName)
+                ) {
                     $serviceName = $potentialClassName;
                 } else {
                     $serviceName = '@' . $serviceName;

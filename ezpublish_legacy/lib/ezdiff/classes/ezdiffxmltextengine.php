@@ -2,6 +2,7 @@
 /**
  * File containing the eZDiffXMLTextEngine class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -48,8 +49,10 @@ class eZDiffXMLTextEngine extends eZDiffEngine
 
         if ( !$diffSimplifiedXML )
         {
-            $old = trim( strip_tags( $old ) );
-            $new = trim( strip_tags( $new ) );
+            // plain text: the edit output escapes quotes, apostrophes, ampersands and angle brackets, which the diff
+            // templates escape again when they print the text (&quot; was shown instead of ")
+            $old = trim( html_entity_decode( strip_tags( $old ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+            $new = trim( html_entity_decode( strip_tags( $new ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 
             $pattern = array( '/[ ][ ]+/',
                               '/ \n( \n)+/',

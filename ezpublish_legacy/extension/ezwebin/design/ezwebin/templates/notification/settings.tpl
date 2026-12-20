@@ -1,6 +1,4 @@
 <div class="border-box">
-<div class="border-tl"><div class="border-tr"><div class="border-tc"></div></div></div>
-<div class="border-ml"><div class="border-mr"><div class="border-mc float-break">
 
 <div class="notification-settings">
 
@@ -20,9 +18,9 @@
     {/foreach}
 
 
-<input class="button" type="submit" name="Store" value="{'Apply changes'|i18n('design/ezwebin/notification/settings')}" />
+<input class="button" type="submit" name="Store" value="{'Apply changes'|i18n('design/ezwebin/notification/settings')}">
 
-<br />
+<br>
 
 {include handler=$handlers.ezsubtree view_parameters=$view_parameters uri=concat( 'design:notification/handler/', $handlers.ezsubtree.id_string, '/settings/edit.tpl' )}
 
@@ -31,6 +29,4 @@
 
 </div>
 
-</div></div></div>
-<div class="border-bl"><div class="border-br"><div class="border-bc"></div></div></div>
 </div>

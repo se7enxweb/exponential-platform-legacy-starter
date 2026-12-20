@@ -13,7 +13,7 @@
     </message>
     <message>
         <source>Filename</source>
-        <translation>Nombre de fichero</translation>
+        <translation>Nombre de archivo</translation>
     </message>
     <message>
         <source>MIME type</source>
@@ -48,7 +48,7 @@
     </message>
     <message>
         <source>eZ Image Editor</source>
-        <translation>eZ Image Editor</translation>
+        <translation>Editor de imágenes eZ</translation>
     </message>
     <message>
         <source>Save and Close</source>
@@ -61,6 +61,10 @@
     <message>
         <source>Close without saving</source>
         <translation>Cerrar sin guardar</translation>
+    </message>
+    <message>
+        <source>If you leave without saving, all your modifications will be definitely lost</source>
+        <translation>Si sales sin guardar, todas tus modificaciones se perderán definitivamente</translation>
     </message>
     <message>
         <source>Quit</source>
@@ -76,7 +80,7 @@
     </message>
     <message>
         <source>Ok</source>
-        <translation>Ok</translation>
+        <translation>Aceptar</translation>
     </message>
     <message>
         <source>Select</source>

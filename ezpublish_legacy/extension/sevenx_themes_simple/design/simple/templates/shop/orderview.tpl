@@ -18,7 +18,7 @@
   <h1 class="long">{'Order %order_id [%order_status]'|i18n( 'design/ezwebin/shop/orderview',,
        hash( '%order_id', $order.order_nr,
              '%order_status', $order.status_name ) )}</h1>
-<p>Please bookmark this page for your records.</p>
+<p>{'Please bookmark this page for your records.'|i18n( 'design/ezwebin/shop/orderview' )}</p>
 </div>
 
 {shop_account_view_gui view=html order=$order}
@@ -63,7 +63,7 @@
 {foreach $order.product_items as $product_item sequence array( 'bglight', 'bgdark' ) as $style}
 <tr class="{$style}">
     <td>
-    <a href={concat( "/content/view/full/", $product_item.node_id )|ezurl}>{$product_item.object_name}</a>
+    {if $product_item.item_object.contentobject.main_node}<a href={$product_item.item_object.contentobject.main_node.url_alias|ezurl}>{$product_item.object_name}</a>{else}{$product_item.object_name}{/if}
     </td>
     <td>
     {$product_item.item_count}

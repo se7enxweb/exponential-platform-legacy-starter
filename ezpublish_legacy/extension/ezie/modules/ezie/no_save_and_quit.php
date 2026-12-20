@@ -2,25 +2,15 @@
 /**
  * File containing the ezie no save & quit menu item handler
  *
- * @copyright Copyright (C) eZ Systems AS.
- * @license For full copyright and license information view LICENSE file distributed with this source code.
- * @version //autogentag//
+ * Throws the working copies of the edited image away. The image attribute
+ * itself is left as it was.
+ *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
  * @package ezie
  */
 
-$prepare_action = new eZIEImagePreAction();
+// closing must work even when the working copy is already gone
 
-// @todo Use the cluster handler code
-
-// delete all the images in working directory
-// delete working directory
-$working_folder = eZDir::dirpath( $prepare_action->getImagePath() );
-
-// deletes the working folder recursively
-eZDir::recursiveDelete($working_folder);
-
-// @todo delete the user directory if empty
-
-echo json_encode( new StdClass() );
-eZExecution::cleanExit();
-?>
+// The code is in extension/ezie/classes/runnable/views/ezie/no_save_and_quit.php (#207); this file is the entry point.
+return \Exponential\View\Extension\Ezie\Ezie\NoSaveAndQuit::main( __FILE__, get_defined_vars() );

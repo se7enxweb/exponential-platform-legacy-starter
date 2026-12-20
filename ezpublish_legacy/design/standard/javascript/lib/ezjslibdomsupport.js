@@ -4,6 +4,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: Exponential
 // SOFTWARE RELEASE: 4.1.x
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -149,6 +150,8 @@ function  ezjslib_createHTMLChildImageNode( node, imageSource, imageWidth, image
     if ( node != null )
     {
         var imageNode = document.createElement( 'img' );
+        // Decorative: the link or label around it carries the name (the fold icons of the tree menus).
+        imageNode.alt = '';
         imageNode.src = imageSource;
         if ( imageWidth )
             imageNode.width = imageWidth;
