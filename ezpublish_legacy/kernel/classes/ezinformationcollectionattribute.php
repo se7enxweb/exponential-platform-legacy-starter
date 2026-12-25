@@ -2,6 +2,7 @@
 /**
  * File containing the eZInformationCollectionAttribute class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -15,13 +16,67 @@
 
 */
 
-class eZInformationCollectionAttribute extends eZPersistentObject
+class eZInformationCollectionAttribute extends eZPersistentObject implements expPersistentStoreHooks
 {
     public $ContentClassAttributeID;
     public function __construct( $row )
     {
         $this->Content = null;
         parent::__construct( $row );
+    }
+
+    /**
+     * The value of a field; a collected value stored encrypted (the class attribute's "Encrypt", expEncryptionContent)
+     * is decrypted for a user with encryption/decrypt on the form's object, '' for others, and answered as stored while
+     * the row is written.
+     *
+     * @param string $attr
+     * @param bool $noFunction
+     * @return mixed
+     */
+    public function attribute( $attr, $noFunction = false )
+    {
+        $value = parent::attribute( $attr, $noFunction );
+        if ( $this->ExpEncryptionStoring === 0 && is_string( $value ) && strncmp( $value, '$expenc$', 8 ) === 0
+             && $attr === 'data_text' && class_exists( 'expEncryptionContent' ) )
+            return expEncryptionContent::readCollectionField( $this, $value );
+        return $value;
+    }
+
+    /**
+     * The value of a field as stored, without decrypting.
+     *
+     * @param string $attr
+     * @return mixed
+     */
+    public function rawAttribute( $attr )
+    {
+        return parent::attribute( $attr );
+    }
+
+    /** expPersistentStoreHooks: a collected value of an encrypted class attribute is written as an envelope. */
+    public function beforePersistentStore( $fieldFilters = null )
+    {
+        $this->ExpEncryptionStoring++;
+        if ( $this->ExpEncryptionStoring === 1 && class_exists( 'expEncryptionContent' ) )
+        {
+            try
+            {
+                expEncryptionContent::beforeStoreCollection( $this );
+            }
+            catch ( Throwable $e )
+            {
+                $this->ExpEncryptionStoring--;
+                throw $e;
+            }
+        }
+    }
+
+    /** expPersistentStoreHooks: the row is written. */
+    public function afterPersistentStore( $fieldFilters = null )
+    {
+        if ( $this->ExpEncryptionStoring > 0 )
+            $this->ExpEncryptionStoring--;
     }
 
     /*!
@@ -173,6 +228,15 @@ class eZInformationCollectionAttribute extends eZPersistentObject
     function contentClassAttributeName()
     {
         $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcontentclass_attribute', [
+                [ '$match'   => [ 'id' => (int)$this->ContentClassAttributeID ] ],
+                [ '$project' => [ '_id' => 0, 'serialized_name_list' => 1 ] ],
+            ] );
+            $serialized = !empty( $rows ) ? $rows[0]['serialized_name_list'] : '';
+            return eZSerializedObjectNameList::nameFromSerializedString( $serialized );
+        }
         $nameArray = $db->arrayQuery( "SELECT serialized_name_list FROM ezcontentclass_attribute WHERE id='$this->ContentClassAttributeID'" );
 
         return eZSerializedObjectNameList::nameFromSerializedString( $nameArray[0]['serialized_name_list'] );
@@ -214,6 +278,9 @@ class eZInformationCollectionAttribute extends eZPersistentObject
 
     // Contains the content for this attribute
     public $Content;
+
+    /** @var int depth of the row writes in progress (expPersistentStoreHooks) */
+    public $ExpEncryptionStoring = 0;
 }
 
 ?>

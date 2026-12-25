@@ -1,3 +1,7 @@
+/*
+  The tag trees of eztags (the left tree of the tags pages and the trees of the tag selection dialogs), on plain
+  JavaScript: it needs no jQuery, so it runs in every design, also on a page that loads none.
+*/
 function TagsStructureMenu( params, attribute_id )
 {
     this.cookieName     = "tagsStructureMenu";
@@ -10,7 +14,7 @@ function TagsStructureMenu( params, attribute_id )
     this.perm           = params.perm;
     this.expiry         = params.expiry;
     this.modal          = params.modal;
-    this.hideTagIDVal   = jQuery( '#hide_tag_id_' + this.attribute_id ).val();
+    this.hideTagIDVal   = _value( document.getElementById( 'hide_tag_id_' + this.attribute_id ) );
     this.hideTagID      = typeof this.hideTagIDVal == 'string' ? this.hideTagIDVal.split(';') : [];
     this.context        = params.context;
     this.showTips       = params.showTips;
@@ -25,6 +29,49 @@ function TagsStructureMenu( params, attribute_id )
         expireDate.setTime( expireDate.getTime() + this.cookieValidity * 86400000 );
         _setCookie( this.cookieName, this.cookie, expireDate );
     };
+
+    // The value of a form field, as jQuery's val() gave it: undefined without the field
+    function _value( el )
+    {
+        return el ? String( el.value ).replace( /\r/g, '' ) : undefined;
+    }
+
+    // The position of value in list, as jQuery.inArray() gave it (-1: not there)
+    function _inArray( value, list )
+    {
+        return list ? Array.prototype.indexOf.call( list, value ) : -1;
+    }
+
+    // A GET request for JSON, sent as jQuery.ajax( { url: url, dataType: 'json' } ) sent it: the same headers,
+    // success( data ) for an answer in 200-299 or 304 that is JSON, error( xhr ) otherwise
+    function _getJSON( url, success, error )
+    {
+        var xhr = new XMLHttpRequest(), done = false;
+        function fail()
+        {
+            if ( done )
+                return;
+            done = true;
+            error( xhr );
+        }
+        xhr.open( 'GET', url, true );
+        xhr.setRequestHeader( 'Accept', 'application/json, text/javascript, */*; q=0.01' );
+        xhr.setRequestHeader( 'X-Requested-With', 'XMLHttpRequest' );
+        xhr.onload = function()
+        {
+            if ( done )
+                return;
+            var data;
+            if ( ( xhr.status < 200 || xhr.status >= 300 ) && xhr.status !== 304 )
+                return fail();
+            try { data = JSON.parse( xhr.responseText ); } catch ( e ) { return fail(); }
+            done = true;
+            success( data );
+        };
+        xhr.onerror = xhr.onabort = xhr.ontimeout = fail;
+        xhr.send( null );
+        return xhr;
+    }
 
     // cookie functions
     function _setCookie( name, value, expires, path )
@@ -49,7 +96,7 @@ function TagsStructureMenu( params, attribute_id )
 
     this.setOpen = function( tagID )
     {
-        if ( jQuery.inArray( '' + tagID, this.open ) !== -1 )
+        if ( _inArray( '' + tagID, this.open ) !== -1 )
         {
             return;
         }
@@ -59,7 +106,7 @@ function TagsStructureMenu( params, attribute_id )
 
     this.setClosed = function( tagID )
     {
-        var openIndex = jQuery.inArray( '' + tagID, this.open );
+        var openIndex = _inArray( '' + tagID, this.open );
         if ( openIndex !== -1 )
         {
             this.open.splice( openIndex, 1 );
@@ -76,11 +123,11 @@ function TagsStructureMenu( params, attribute_id )
         {
             liclass += ' lastli';
         }
-        if ( params.path && ( params.path[params.path.length-1] == item.id || ( !item.has_children && jQuery.inArray( item.id, params.path ) !== -1 ) ) )
+        if ( params.path && ( params.path[params.path.length-1] == item.id || ( !item.has_children && _inArray( item.id, params.path ) !== -1 ) ) )
         {
             liclass += ' currentnode';
         }
-        if ( jQuery.inArray( item.id.toString(), this.hideTagID ) >= 0 )
+        if ( _inArray( item.id.toString(), this.hideTagID ) >= 0 )
         {
             liclass += ' disabled';
         }
@@ -88,39 +135,37 @@ function TagsStructureMenu( params, attribute_id )
         var html = '<li id="n-' + this.attribute_id + '-' + item.id + '"' + ( ( liclass ) ? ' class="' + liclass + '"': '' ) + '>';
         if ( item.has_children && !isRootTag )
         {
+            // The fold link has no text: it is named by its title for screen readers (WCAG 2.4.4), with the tag's
+            // keyword, so each link of the tree has its own name.
+            var foldName = ( String( params.fold_string || 'Fold/Unfold' ) + ' ' + String( item.keyword || '' ) ).replace( /^\s+|\s+$/g, '' )
+                .replace( /&(?!(?:[a-z]+|#\d+);)/gi, '&amp;' ).replace( /"/g, '&quot;' ).replace( /</g, '&lt;' );
             html += '<a class="openclose-open" id="a-' + this.attribute_id + '-'
                 + item.id
-                + '" href="#" onclick="this.blur(); return treeMenu_' + this.attribute_id + '.load( this, '
-                + item.id
-                + ', '
-                + item.modified
-                +' )"><\/a>';
+                + '" href="#" title="' + foldName + '" aria-label="' + foldName + '"'
+                // opened and closed by the click listener at the end of this file (no onclick attribute: Content
+                // Security Policy)
+                + ' data-eztags-tree-fold="' + this.attribute_id + '" data-eztags-tag-id="' + item.id
+                + '" data-eztags-modified="' + item.modified + '"><\/a>';
         }
 
         if ( !this.modal )
         {
             if ( this.context != 'browse' && item.id >= 0 )
             {
-                var languagesString = [];
-                for (var locale in item.language_name_array)
-                    languagesString.push('{locale:"' + locale + '", name:"' + item.language_name_array[locale] + '"}');
+                var languages = [];
+                for ( var locale in item.language_name_array )
+                    languages.push( { locale: locale, name: item.language_name_array[locale] } );
 
-                languagesString = '[' + languagesString.join(',') + ']';
-                languagesString = languagesString.replace(/&/g,'&amp;').replace(/'/g,"\\'").replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+                // The menu is opened with these values by the click listener at the end of this file (no onclick
+                // attribute: Content Security Policy)
+                var menuValues = JSON.stringify( { '%tagID%': item.id, '%languages%': languages } )
+                    .replace( /&/g, '&amp;' ).replace( /'/g, '&#39;' ).replace( /</g, '&lt;' ).replace( />/g, '&gt;' ).replace( /"/g, '&quot;' );
 
-                html += '<a class="nodeicon" href="#" onclick="ezpopmenu_showTopLevel( event, '
-                    + ((isRootTag) ? '\'TagMenuSimple\'' : '\'TagMenu\'')
-                    + ', {\'%tagID%\':'
-                    + item.id
-                    + ', \'%languages%\':'
-                    + languagesString
-                    + ' }, \''
-                    + item.keyword
-                    + '\', '
-                    + -1
-                    + ', '
-                    + -1
-                    + ' ); return false"><img src="'
+                html += '<a class="nodeicon" href="#" data-eztags-menu-open="'
+                    + ( isRootTag ? 'TagMenuSimple' : 'TagMenu' )
+                    + '" data-eztags-menu-values="' + menuValues
+                    + '" data-eztags-menu-title="' + item.keyword
+                    + '"><img src="'
                     + item.icon
                     + '" title="' + item.keyword + '" /><\/a>';
             }
@@ -219,10 +264,7 @@ function TagsStructureMenu( params, attribute_id )
 
         var thisThis = this;
 
-        var request = jQuery.ajax({
-            'url': url,
-            'dataType': 'json',
-            'success': function( data, textStatus )
+        _getJSON( url, function( data )
             {
                 var html = '<ul>';
                 // Generate html content
@@ -244,7 +286,7 @@ function TagsStructureMenu( params, attribute_id )
 
                 return;
             },
-            'error': function( xhr, textStatus, errorThrown )
+            function( xhr )
             {
                 if ( aElement )
                 {
@@ -272,8 +314,7 @@ function TagsStructureMenu( params, attribute_id )
                         return false;
                     }
                 }
-            }
-        });
+            } );
 
         return false;
     };
@@ -298,18 +339,18 @@ function TagsStructureMenu( params, attribute_id )
             var liCandidate = children[i];
             if ( liCandidate.nodeType == 1 && liCandidate.id )
             {
-                var tagID = liCandidate.id.substr( 3 + this.attribute_id.length ), openIndex = jQuery.inArray( tagID, this.autoOpenPath );
+                var tagID = liCandidate.id.substr( 3 + this.attribute_id.length ), openIndex = _inArray( tagID, this.autoOpenPath );
                 if ( this.autoOpen && openIndex !== -1 )
                 {
                     this.autoOpenPath.splice( openIndex, 1 );
                     this.setOpen( tagID );
                 }
-                if ( jQuery.inArray( tagID, this.open ) !== -1 )
+                if ( _inArray( tagID, this.open ) !== -1 )
                 {
                     var aElement = document.getElementById( 'a-' + this.attribute_id + '-' + tagID );
                     if ( aElement )
                     {
-                        aElement.onclick();
+                        this.load( aElement, tagID, aElement.getAttribute( 'data-eztags-modified' ) );
                     }
                 }
             }
@@ -350,3 +391,64 @@ function TagsStructureMenu( params, attribute_id )
         }
     };
 }
+
+/*
+  The tree's links work through one click listener on the document instead of onclick attributes, so the tree runs
+  under a Content Security Policy without 'unsafe-inline'. Set up once, also when this file is loaded twice.
+    a[data-eztags-tree-fold="<attribute id>"][data-eztags-tag-id][data-eztags-modified]   opens or closes a tag:
+        window['treeMenu_' + attribute id].load( link, tag id, modified )
+    a[data-eztags-menu-open="TagMenu"][data-eztags-menu-values='{"%tagID%":..}'][data-eztags-menu-title]   opens the
+        context menu: ezpopmenu_showTopLevel( event, menu, values, title, -1, -1 )
+*/
+( function()
+{
+    if ( window.TagsStructureMenuListening || !document.addEventListener )
+        return;
+    window.TagsStructureMenuListening = true;
+
+    function escapeHTML( text )
+    {
+        return String( text ).replace( /&/g, '&amp;' ).replace( /</g, '&lt;' ).replace( />/g, '&gt;' ).replace( /"/g, '&quot;' ).replace( /'/g, '&#39;' );
+    }
+
+    function closestLink( target, attribute )
+    {
+        for ( var el = target; el && el.nodeType === 1; el = el.parentNode )
+        {
+            if ( el.tagName === 'A' && el.hasAttribute( attribute ) )
+                return el;
+        }
+        return null;
+    }
+
+    document.addEventListener( 'click', function( e )
+    {
+        var fold = closestLink( e.target, 'data-eztags-tree-fold' );
+        if ( fold )
+        {
+            e.preventDefault();
+            fold.blur();
+            var menu = window['treeMenu_' + fold.getAttribute( 'data-eztags-tree-fold' )];
+            if ( menu && fold.className !== 'openclose-error' )
+                menu.load( fold, fold.getAttribute( 'data-eztags-tag-id' ), fold.getAttribute( 'data-eztags-modified' ) );
+            return;
+        }
+
+        var opener = closestLink( e.target, 'data-eztags-menu-open' );
+        if ( opener && typeof window.ezpopmenu_showTopLevel === 'function' )
+        {
+            e.preventDefault();
+            var values = {};
+            try { values = JSON.parse( opener.getAttribute( 'data-eztags-menu-values' ) || '{}' ) || {}; } catch ( err ) { values = {}; }
+            // the names are put into the menu as HTML
+            var languages = values['%languages%'] || [];
+            for ( var i = 0; i < languages.length; i++ )
+                languages[i].name = escapeHTML( languages[i].name );
+            // the position of the click, and the link as the element that opened the menu
+            var position = { type: e.type, detail: e.detail, pageX: e.pageX, pageY: e.pageY, clientX: e.clientX,
+                             clientY: e.clientY, target: opener, currentTarget: opener };
+            window.ezpopmenu_showTopLevel( position, opener.getAttribute( 'data-eztags-menu-open' ), values,
+                                           escapeHTML( opener.getAttribute( 'data-eztags-menu-title' ) || '' ), -1, -1 );
+        }
+    } );
+} )();

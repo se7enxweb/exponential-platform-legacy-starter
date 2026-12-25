@@ -2,6 +2,7 @@
 /**
  * File containing the ezp7xContentRestController class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
@@ -34,229 +35,242 @@ class ezp7xRestContentController extends ezpRestMvcController
           VIEWLIST_RESPONSEGROUP_FIELDS = 'Fields';
 
     /**
-     * Handles content requests per node or object ID
+     * The status of a refused call, with a JSON body: {"error": "<reason>", "error_message": "<text>"}.
+     *
+     * @param int $code 400, 403, 404, 500, 501
+     * @param string $reason invalid_request, access_denied, not_found, failed, not_implemented
+     * @param string $message
+     * @return ezpRestMvcResult
+     */
+    protected function errorResult( $code, $reason, $message )
+    {
+        $result = new ezpRestMvcResult();
+        $result->status = new ezpRestStatusResponse( (int)$code, array( 'error' => $reason, 'error_message' => $message ) );
+        return $result;
+    }
+
+    /**
+     * The current user's rights for $action on the content of this request, checked the way the content module
+     * checks them (expRestContentPermission of the kernel), whatever the request was authenticated with: an
+     * OAuth token, a personal API key, HTTP basic authentication, or the anonymous user.
+     *
+     * @param string $action read, create, edit or remove
+     * @param array $params nodeId, objectId, parentNodeID, classIdentifier, languageLocale
+     * @return ezpRestMvcResult|null a refusal (400, 403, 404), or null to go on
+     */
+    protected function refusal( $action, array $params )
+    {
+        if ( !class_exists( 'expRestContentPermission' ) )
+        {
+            // reads are still checked by ezpContent (content/read); a write is refused rather than run unchecked
+            if ( $action === 'read' )
+                return null;
+            return $this->errorResult( 403, 'access_denied', 'This installation cannot check the rights of a REST write: ezprestapi 1.2.5 needs Exponential 6.0.15 or later.' );
+        }
+        $refusal = expRestContentPermission::check( $action, $params );
+        return $refusal === null ? null : $this->errorResult( $refusal['status'], $refusal['reason'], $refusal['message'] );
+    }
+
+    /**
+     * The read check of the node or object of this request.
+     *
+     * @return ezpRestMvcResult|null
+     */
+    protected function readRefusal()
+    {
+        $params = array();
+        if ( isset( $this->nodeId ) )
+            $params['nodeId'] = $this->nodeId;
+        else if ( isset( $this->objectId ) )
+            $params['objectId'] = $this->objectId;
+        return $this->refusal( 'read', $params );
+    }
+
+    /**
+     * The POST fields of the request (parentNodeID, classIdentifier, languageLocale and the attribute values): the
+     * form fields, or the members of a JSON object sent as the body (Content-Type: application/json).
+     *
+     * @return array
+     */
+    protected function postFields()
+    {
+        if ( is_array( $this->request->post ) && $this->request->post )
+            return $this->request->post;
+        $body = isset( $this->request->body ) && is_string( $this->request->body ) ? trim( $this->request->body ) : '';
+        if ( $body !== '' && $body[0] === '{' )
+        {
+            $decoded = json_decode( $body, true );
+            if ( is_array( $decoded ) )
+                return $decoded;
+        }
+        return array();
+    }
+
+    /**
+     * The REST answer of an expContentWriter result.
+     *
+     * @param array $written status, message, object, version (expContentWriter)
+     * @param int $successCode 200 or 201
+     * @param int $nodeID the node of the request, 0 for the new object's main node
+     * @return ezpRestMvcResult
+     */
+    protected function writeResult( array $written, $successCode, $nodeID = 0 )
+    {
+        if ( $written['status'] === 'invalid' )
+            return $this->errorResult( 400, 'invalid_request', $written['message'] );
+        if ( $written['status'] === 'failed' || !$written['object'] instanceof eZContentObject )
+            return $this->errorResult( 500, 'failed', $written['message'] );
+        $body = array( 'message' => $written['message'],
+                       'objectId' => (int)$written['object']->attribute( 'id' ),
+                       'nodeId' => $nodeID ? (int)$nodeID : (int)$written['object']->attribute( 'main_node_id' ) );
+        if ( $written['version'] )
+            $body['version'] = (int)$written['version'];
+        if ( !empty( $written['languageLocale'] ) )
+            $body['languageLocale'] = $written['languageLocale'];
+        $result = new ezpRestMvcResult();
+        $result->status = new ezpRestStatusResponse( $written['status'] === 'pending' ? 202 : (int)$successCode, $body );
+        return $result;
+    }
+
+    /**
+     * Whether the kernel can write content for REST (Exponential 6.0.15 or later), as a refusal when it cannot.
+     *
+     * @return ezpRestMvcResult|null
+     */
+    protected function writerRefusal()
+    {
+        if ( class_exists( 'expContentWriter' ) )
+            return null;
+        return $this->errorResult( 501, 'not_implemented', 'This installation cannot write content over REST: ezprestapi 1.2.9 needs Exponential 6.0.15 or later.' );
+    }
+
+    /**
+     * Updates the content of a node: publishes a new version of its object with the posted attribute values
      *
      * Requests:
-     * - POST /api/content/node/XXX
-     * - POST /api/content/object/XXX
+     * - POST /api/ezp/v2/content/node/XXX
+     * - PUT /api/ezp/v2/content/node/XXX (or POST with _method=PUT)
      *
-     * Required HTTP parameters:
-     * - node details
-     * - fields / attributes
+     * Fields (form fields or a JSON object): languageLocale (optional, the object's main language by default; a
+     * language the object does not have yet adds that translation), and the attribute values by identifier, in the
+     * format of a create (rich text as HTML, a file as a public http(s) URL, everything else as the attribute's text
+     * form). Attributes left out keep their values.
      *
-     * Optional HTTP parameters:
-     * - translation=xxx-XX: an optionally forced locale to return
+     * Checks content/edit of the node in the language, as the content module does, and answers 403 without it; 404
+     * for an unknown node; 400 for no attribute values, an unknown attribute, a value that is not text, a file that is
+     * not a public URL or an unknown language. The new version is published through the publish operation, so
+     * workflows run. Answers 200 with {"message", "objectId", "nodeId", "version", "languageLocale"} once published,
+     * or 202 when a workflow holds the publication (the version then waits there).
      *
      * @return ezpRestMvcResult
      */
     public function doUpdateContentNode()
     {
-        $this->setDefaultResponseGroups( array( self::VIEWCONTENT_RESPONSEGROUP_METADATA ) );
-        $isNodeRequested = false;
-	
-        if ( isset( $this->nodeId ) )
+        $post = $this->postFields();
+        unset( $post['_method'] );
+        $nodeID = isset( $this->nodeId ) ? (int)$this->nodeId : 0;
+        $node = eZContentObjectTreeNode::fetch( $nodeID );
+        $object = $node instanceof eZContentObjectTreeNode ? $node->attribute( 'object' ) : null;
+        if ( !$object instanceof eZContentObject )
+            return $this->errorResult( 404, 'not_found', 'The node ' . $nodeID . ' does not exist.' );
+
+        if ( isset( $post['languageLocale'] ) && ( !is_scalar( $post['languageLocale'] ) || trim( (string)$post['languageLocale'] ) === '' ) )
+            return $this->errorResult( 400, 'invalid_request', 'The parameter languageLocale must be a language, for example eng-US.' );
+        $languageCode = isset( $post['languageLocale'] ) ? trim( (string)$post['languageLocale'] ) : '';
+        if ( $languageCode === '' )
         {
-            $contentNode = eZContentObjectTreeNode::fetch( $this->nodeId );
-            $content = eZContentObjectTreeNode::fetch( $this->nodeId )->attribute( 'object' );
-            $contentParent = eZContentObjectTreeNode::fetch( $this->nodeId )->fetchParent();
-            $isNodeRequested = true;
+            $initialLanguage = eZContentLanguage::fetch( $object->attribute( 'initial_language_id' ) );
+            $languageCode = $initialLanguage instanceof eZContentLanguage ? $initialLanguage->attribute( 'locale' ) : '';
         }
-/*        else if ( isset( $this->objectId ) )
-        {
-            $content = ezpContent::fromObjectId( $this->objectId );
-        }*/
+        if ( !eZContentLanguage::fetchByLocale( $languageCode ) instanceof eZContentLanguage )
+            return $this->errorResult( 400, 'invalid_request', 'The language ' . $languageCode . ' is not a language of this installation.' );
 
-        
-	/**
-	 * Updates content object
-	 *
-	 * @param $params array(
-	 *     'object'                  => eZContentObject         Content object
-	 *     'attributes'              => array(                  Content object`s attributes
-	 *         string identifier => string stringValue
-	 *     ),
-	 *     'parentNode'              => eZContentObjectTreeNode Parent node object, not necessary
-	 *     'parentNodeID'            => int                     Content object`s parent node ID, not necessary
-	 *     'additionalParentNodeIDs' => array                   additionalParentNodeIDs, Additional parent node ids
-	 *     'visibility'              => bool                    Nodes visibility
-	 * )
-	 * @return bool true if object was updated, otherwise false
-	 */
+        if ( ( $refused = $this->refusal( 'edit', array( 'nodeId' => $nodeID, 'languageLocale' => $languageCode ) ) ) !== null )
+            return $refused;
+        if ( ( $refused = $this->writerRefusal() ) !== null )
+            return $refused;
 
-        $http = eZHTTPTool::instance();
-	$pc = new nxcPowerContent( false, true );
-
-	$visibility = true;
-
-  	$user = eZUser::currentUser();
-  	$userID = $user->attribute( 'contentobject_id' );
-
-	// return var_dump($userID); die();
-
-
-
-	// you need the NodeID (parent node)
-	/*
-	if (!$http->hasPostVariable( 'NodeID')) {
-	    $pc->error( 'Missing mandatory parameter NodeID (the parent nodeid) so I know where to create it' );
-	} else {
-	    $nodeID = $http->postVariable( 'NodeID');
-	}
-	*/
-        $attributes = $_POST;
-	
-        //return var_dump($attributes); die();
-
-	$updateObjectParams = array(
-	'object' => $content,
-	'attributes' => $attributes,
-	'parentNode' => $contentParent,
-	'visibility' => $visibility
-	);
-	//return var_dump( $pc->updateObject( $updateObjectParams ) ); die('fin');
-
-        $result = new ezpRestMvcResult();
-         
-        throw new ezpContentFieldNotFoundException( "'$this->nodeId' has been updated we don't know if it worked how do you feel?" );
-        return $result;
+        $values = $post;
+        unset( $values['languageLocale'] );
+        return $this->writeResult( expContentWriter::update( $object, $values, $languageCode ), 200, $nodeID );
     }
 
     /**
-     * Handles content requests per node or object ID
+     * Removes the object of a node, with all its locations and what is below them
      *
      * Requests:
-     * - POST /api/content/node/XXX
-     * - POST /api/content/object/XXX
+     * - POST /api/ezp/v2/content/node/delete/XXX
+     * - DELETE /api/ezp/v2/content/node/delete/XXX
      *
-     * Required HTTP parameters:
-     * - node details
-     * - fields / attributes
-     *
-     * Optional HTTP parameters:
-     * - translation=xxx-XX: an optionally forced locale to return
+     * Checks content/remove of every location of the object and of everything below them, as the content module
+     * does before a removal, and answers 403 without it (nothing is removed then). Answers 200 with
+     * {"message", "nodeId", "objectId"} once removed.
      *
      * @return ezpRestMvcResult
      */
     public function doDeleteContentNode()
     {
-        $this->setDefaultResponseGroups( array( self::VIEWCONTENT_RESPONSEGROUP_METADATA ) );
-        $isNodeRequested = false;
-	
-        if ( isset( $this->nodeId ) )
-        {
-            $contentNode = eZContentObjectTreeNode::fetch( $this->nodeId );
-            $content = eZContentObjectTreeNode::fetch( $this->nodeId )->attribute( 'object' );
-            // $contentParent = eZContentObjectTreeNode::fetch( $this->nodeId )->fetchParent();
-            $isNodeRequested = true;
-        }
-	else if ( isset( $this->objectId ) )
-        {
-            $content = ezpContent::fromObjectId( $this->objectId );
-        }
+        $nodeID = isset( $this->nodeId ) ? $this->nodeId : null;
+        if ( ( $refused = $this->refusal( 'remove', array( 'nodeId' => $nodeID ) ) ) !== null )
+            return $refused;
+        if ( ( $refused = $this->writerRefusal() ) !== null )
+            return $refused;
 
-	$pc = new nxcPowerContent( false, true );
-	$removeResult = $pc->removeObject( $content );
+        $node = eZContentObjectTreeNode::fetch( (int)$nodeID );
+        $object = $node instanceof eZContentObjectTreeNode ? $node->attribute( 'object' ) : null;
+        if ( !$object instanceof eZContentObject )
+            return $this->errorResult( 404, 'not_found', 'The node ' . (int)$nodeID . ' has no object.' );
+        $objectID = (int)$object->attribute( 'id' );
+
+        $removed = expContentWriter::remove( $object );
+        if ( $removed['status'] !== 'published' )
+            return $this->errorResult( 500, 'failed', 'The node ' . (int)$nodeID . ' could not be removed.' );
 
         $result = new ezpRestMvcResult();
-         
-        throw new ezpContentFieldNotFoundException( "The nodeId ". $this->nodeId ." has been removed. Please update your records." );
+        $result->status = new ezpRestStatusResponse( 200, array( 'message' => 'Removed', 'nodeId' => (int)$nodeID, 'objectId' => $objectID ) );
         return $result;
     }
 
     /**
-     * Handles content requests per node or object ID
+     * Creates and publishes content below a node
      *
-     * Requests:
-     * - POST /api/content/node/XXX
-     * - POST /api/content/object/XXX
+     * Request:
+     * - POST /api/ezp/v2/content/node/create
      *
-     * Required HTTP parameters:
-     * - node details
-     * - fields / attributes
+     * Fields (form fields or a JSON object): parentNodeID, classIdentifier, languageLocale, and the attribute values
+     * by identifier (rich text as HTML, a file as a public http(s) URL, everything else as the attribute's text form).
      *
-     * Optional HTTP parameters:
-     * - translation=xxx-XX: an optionally forced locale to return
+     * Checks content/create of the class below the parent node in the language (the Class, ParentClass, Section,
+     * Node, Subtree and Language limitations), as the content module does, and answers 403 without it, 400 for a
+     * missing field, an unknown class, attribute or language, 404 for an unknown parent. Answers 201 with
+     * {"message", "objectId", "nodeId", "version"} once published, or 202 when a workflow holds the publication.
      *
      * @return ezpRestMvcResult
      */
     public function doCreateContentNode()
     {
-        $http = eZHTTPTool::instance();
+        $post = $this->postFields();
+        unset( $post['_method'] );
+        $params = array();
+        foreach ( array( 'parentNodeID', 'classIdentifier', 'languageLocale' ) as $name )
+            if ( isset( $post[$name] ) )
+                $params[$name] = $post[$name];
+        if ( !isset( $params['languageLocale'] ) || !is_scalar( $params['languageLocale'] ) || trim( (string)$params['languageLocale'] ) === '' )
+            return $this->errorResult( 400, 'invalid_request', 'The parameter languageLocale (the language to create in, for example eng-US) is missing.' );
+        if ( ( $refused = $this->refusal( 'create', $params ) ) !== null )
+            return $refused;
+        if ( ( $refused = $this->writerRefusal() ) !== null )
+            return $refused;
 
-        $this->setDefaultResponseGroups( array( self::VIEWCONTENT_RESPONSEGROUP_METADATA ) );
-        $isNodeRequested = false;
-	
-	$pc = new nxcPowerContent( false, true );
+        $attributes = $post;
+        foreach ( array( 'parentNodeID', 'classIdentifier', 'languageLocale' ) as $name )
+            unset( $attributes[$name] );
 
-	$visibility = true;
-
-  	$user = eZUser::currentUser();
-  	$userID = $user->attribute( 'contentobject_id' );
-
-	// you need the NodeID (parent node)
-	if (!$http->hasPostVariable( 'parentNodeID')) {
-	    $pc->error( 'Missing mandatory parameter parentNodeID (the parent nodeid) so I know where to create it' );
-	} else {
-	    $parentNodeID = $http->postVariable( 'parentNodeID');
-	}
-
-	// you need the classIdentifier
-	if (!$http->hasPostVariable( 'classIdentifier')) {
-	    $pc->error( 'Missing mandatory parameter classIdentifier so I know who to create' );
-	} else {
-	    $classIdentifier = $http->postVariable( 'classIdentifier');
-	}
-
-	$class = eZContentClass::fetchByIdentifier( $classIdentifier );
-
-	// you need the classIdentifier
-	if (!$http->hasPostVariable( 'languageLocale')) {
-	    $pc->error( 'Missing mandatory parameter languageLocale so I know who to create' );
-	} else {
-	    $languageLocale = $http->postVariable( 'languageLocale');
-	}
-
-        $attributes = $_POST;
-	
-	/**
-         * Creates new content object and store it
-         *
-         * @param $params array(
-         *     'class'                   => eZContentClass          Content class object
-         *     'classIdentifier'         => string                  Content object`s class identifier, not necessary if class is set
-         *     'parentNode'              => eZContentObjectTreeNode Parent node object
-         *     'parentNodeID'            => int                     Content object`s parent node ID, not necessary if parentNode is set
-         *     'attributes'              => array(                  Content object`s attributes
-         *         string identifier => string stringValue
-         *     ),
-         *     'remoteID'                => string                  Content object`s remote ID, not necessary
-         *     'ownerID'                 => int                     Owner`s content object ID, not necessary
-         *     'sectionID'               => int                     Section ID, not necessary
-         *     'languageLocal'           => string                  Language local, not necessary
-         *     'publishDate'             => int                     Creation timestamp, if not specified - current timestamp will be used
-         *     'additionalParentNodeIDs' => array                   additionalParentNodes, Additional parent node ids
-         *     'versionStatus'           => int                     Published version status, not necessary
-         *     'visibility'              => bool                    Nodes visibility
-         * )
-         * @return eZContentObject|bool Created content object if it was created, otherwise false
-         */
-
-	$parentNode = eZContentObjectTreeNode::fetch( $parentNodeID );
-
-	$createObjectParams = array(
-	'parentNode' => $parentNode,
-	'class' => $class,
-	'languageLocale' => $languageLocale,
-	'attributes' => $attributes,
-	'visibility' => $visibility
-	);
-
-	$pc->createObject( $createObjectParams );
-
-        $result = new ezpRestMvcResult();
-        $result->variables['message'] = 'Success: Created Node';
-
-        return $result;
+        return $this->writeResult( expContentWriter::create( array(
+            'parentNodeID' => (int)$params['parentNodeID'],
+            'classIdentifier' => (string)$params['classIdentifier'],
+            'languageLocale' => trim( (string)$params['languageLocale'] ),
+            'attributes' => $attributes ) ), 201 );
     }
 
     /**
@@ -273,6 +287,9 @@ class ezp7xRestContentController extends ezpRestMvcController
      */
     public function doViewContent()
     {
+        if ( ( $refused = $this->readRefusal() ) !== null )
+            return $refused;
+
         $this->setDefaultResponseGroups( array( self::VIEWCONTENT_RESPONSEGROUP_METADATA ) );
         $isNodeRequested = false;
         if ( isset( $this->nodeId ) )
@@ -336,6 +353,9 @@ class ezp7xRestContentController extends ezpRestMvcController
      */
     public function doViewFields()
     {
+        if ( ( $refused = $this->readRefusal() ) !== null )
+            return $refused;
+
         $this->setDefaultResponseGroups( array( self::VIEWFIELDS_RESPONSEGROUP_FIELDVALUES ) );
 
         $isNodeRequested = false;
@@ -387,6 +407,9 @@ class ezp7xRestContentController extends ezpRestMvcController
      */
     public function doViewField()
     {
+        if ( ( $refused = $this->readRefusal() ) !== null )
+            return $refused;
+
         $this->setDefaultResponseGroups( array( self::VIEWFIELDS_RESPONSEGROUP_FIELDVALUES ) );
 
         $isNodeRequested = false;
@@ -450,6 +473,9 @@ class ezp7xRestContentController extends ezpRestMvcController
      */
     public function doList()
     {
+        if ( ( $refused = $this->refusal( 'read', array( 'nodeId' => isset( $this->nodeId ) ? $this->nodeId : null ) ) ) !== null )
+            return $refused;
+
         $this->setDefaultResponseGroups( array( self::VIEWLIST_RESPONSEGROUP_METADATA ) );
         $result = new ezpRestMvcResult();
         $crit = new ezpContentCriteria();
@@ -502,6 +528,9 @@ class ezp7xRestContentController extends ezpRestMvcController
      */
     public function doCountChildren()
     {
+        if ( ( $refused = $this->refusal( 'read', array( 'nodeId' => isset( $this->nodeId ) ? $this->nodeId : null ) ) ) !== null )
+            return $refused;
+
         $this->setDefaultResponseGroups( array( self::VIEWLIST_RESPONSEGROUP_METADATA ) );
         $result = new ezpRestMvcResult();
 

@@ -18,6 +18,7 @@
     <link rel="stylesheet" type="text/css" href={"stylesheets/debug.css"|ezdesign} />
     <link rel="stylesheet" type="text/css" href={"stylesheets/setup.css"|ezdesign} />
     <link rel="stylesheet" type="text/css" href={"stylesheets/setup2.css"|ezdesign} />
+    <link rel="stylesheet" type="text/css" href={"stylesheets/setup3.css"|ezdesign} />
 
     {include uri="design:page_head.tpl" enable_link=false()}
 
@@ -63,7 +64,12 @@
     </aside>
 
     <footer>
-        <p><a href="https://exponential.earth">Exponential</a> copyright &copy; 1999-2025 <a href="https://se7enx.com">7x</a></p>
+        <p><a href="https://exponential.earth">Exponential</a> Copyright &copy; 1998-2026 <a href="https://foundation.exponential.earth">Exponential Foundation</a> and <a href="https://se7enx.com">7x</a></p>
+        {if is_set( $module_result.telemetry )}
+        {* expSetupTelemetry: the browser's copy of this page's anonymous report (javascript/exp_setup_telemetry.js) *}
+        <p class="setup-telemetry-notice" id="exp-setup-telemetry" data-url="{$module_result.telemetry.url|wash}" data-fields="{$module_result.telemetry.fields|wash}">{"This wizard reports anonymous usage (a random run id, the install path, the version, the steps, PHP and database type) to install.exponential.earth. Turn it off with [SetupSettings] Telemetry=disabled in settings/override/site.ini.append.php."|i18n( "design/standard/setup" )}</p>
+        <script src={"javascript/exp_setup_telemetry.js"|ezdesign} defer></script>
+        {/if}
     </footer>
 
 </section>

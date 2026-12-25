@@ -1,22 +1,13 @@
-<h2>{$block.name|wash()}</h2>
-<form id="search-form-{$block.id}" action="{'ezajax/search'|ezurl('no')}" method="post">
-    <input id="search-string-{$block.id}" type="text" name="SearchStr" value="" />
-    <input id="search-button-{$block.id}" class="button" type="submit" name="SearchButton" value="{'Search'|i18n( 'design/ezflow/block/search' )}" />
-    <input name="SearchOffset" type="hidden" value="0"  />
-    <input name="SearchLimit" type="hidden" value="10"  />
-</form>
-
-<div id="search-results-{$block.id}"></div>
-{ezscript_require( array( 'ezjsc::yui3', 'ezjsc::yui3io', 'ezajaxsearch.js' ) )}
-
-<script type="text/javascript">
-eZAJAXSearch.cfg = {ldelim}
-                        searchstring: '#search-string-{$block.id}',
-                        searchbutton: '#search-button-{$block.id}',
-                        searchresults: '#search-results-{$block.id}',
-                        dateformattype: 'shortdatetime',
-                        noresulttemplate: '<p>{'No search results found for:'|i18n( 'design/ezflow/block/search' )} "{ldelim}search_string{rdelim}"</p>',
-                        resulttemplate: '<div class="result-item float-break"><div class="item-title"><a href="{ldelim}url_alias{rdelim}">{ldelim}title{rdelim}</a></div><div class="item-published-date">[{ldelim}class_name{rdelim}] {ldelim}date{rdelim}</div></div>'
-                   {rdelim};
-eZAJAXSearch.init();
-</script>
+{* search: a search form. It posts to content/search; with JavaScript the first results show below it without
+   leaving the page (javascript/ezflow-site.js, through ezjscore's ezjsc::search, as ezajaxsearch.js did). *}
+<section class="fx-block fx-block--compact fx-panel" aria-labelledby="fx-b-{$block.id}">
+    <header class="fx-block__head"><h2 class="fx-block__title" id="fx-b-{$block.id}">{cond( $block.name|trim, $block.name, 'Search'|i18n( 'design/ezflow/block/search' ) )|wash}</h2></header>
+    <form class="fx-inline-search" role="search" method="post" action={"/content/search"|ezurl}
+          data-fx-quicksearch data-fx-call={"ezjscore/call"|ezurl} data-fx-base={"/"|ezurl} data-fx-limit="6"
+          data-fx-none="{'No search results found for:'|i18n( 'design/ezflow/block/search' )|wash}">
+        <label class="fx-sr-only" for="fx-qs-{$block.id}">{'Search'|i18n( 'design/ezflow/block/search' )}</label>
+        <input id="fx-qs-{$block.id}" type="search" name="SearchText" autocomplete="off">
+        <button class="fx-btn" type="submit">{'Search'|i18n( 'design/ezflow/block/search' )}</button>
+    </form>
+    <div class="fx-qs-results" data-fx-quicksearch-results aria-live="polite"></div>
+</section>

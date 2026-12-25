@@ -2,20 +2,17 @@
 
 class XroweZMatrixExportHandler extends XrowBaseHandler
 {
-    function exportAttribute(&$attribute)
+    /** @param eZContentObjectAttribute $attribute */
+    function exportAttribute(&$attribute): string
     {
         $content = $attribute->content();
-        $rows = $content->attribute( 'rows' );
+        $rows = $content instanceof eZMatrix ? $content->attribute( 'rows' ) : array();
         $matrixArray = array();
-        foreach( $rows['sequential'] as $row )
+        foreach ( isset( $rows['sequential'] ) ? $rows['sequential'] : array() as $row )
         {
-
-        	$matrixArray[] = eZStringUtils::implodeStr( $row['columns'], '|' );
-        	
+            $matrixArray[] = eZStringUtils::implodeStr( $row['columns'], '|' );
         }
-        $string = eZStringUtils::implodeStr( $matrixArray, '&' );
-
-        return $string;
+        return $this->escape( eZStringUtils::implodeStr( $matrixArray, '&' ) );
     }
 }
 ?>

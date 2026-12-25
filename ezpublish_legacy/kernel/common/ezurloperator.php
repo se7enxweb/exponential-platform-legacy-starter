@@ -2,6 +2,7 @@
 /**
  * File containing the eZURLOperator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -227,6 +228,31 @@ class eZURLOperator
             return false;
     }
 
+    /**
+     * Whether ezurl or ezroot with these parameters would write the host into the link: the third parameter is
+     * 'full' or not a constant (worked out at run time), or there is none and the transform mode is 'full' while
+     * compiling. Such a link is never worked out while compiling: the compiled template would keep the host of the
+     * request that compiled it (a wildcard host, a second name of the site) for every later visitor, as
+     * ezsys( 'hostname' ) already is not (EZP-20874).
+     *
+     * @param array $parameters the operator's parameters as the template compiler gives them
+     * @return bool
+     */
+    static function foldsHost( $parameters )
+    {
+        if ( isset( $parameters[2] ) )
+        {
+            if ( !eZTemplateNodeTool::isConstantElement( $parameters[2] ) )
+                return true;
+            $serverURL = eZTemplateNodeTool::elementConstantValue( $parameters[2] );
+        }
+        else
+        {
+            $serverURL = eZURI::getTransformURIMode();
+        }
+        return $serverURL === 'full';
+    }
+
     function urlTransformation( $operatorName, &$node, $tpl, &$resourceData,
                                 $element, $lastElement, $elementList, $elementTree, &$parameters )
     {
@@ -236,6 +262,9 @@ class eZURLOperator
                             false;
 
         $useTmp = false;
+        // Set by ezurl: the name of the variable that is true at run time when the link was given back
+        // untouched (absolute), and is escaped below if it goes into quotes
+        $absoluteVar = false;
 
         $newElements = array();
         $values = array();
@@ -245,18 +274,21 @@ class eZURLOperator
         {
             case $this->URLName:
             {
-                if ( !$shareTemplates && eZTemplateNodeTool::isConstantElement( $parameters[0] ) )
+                if ( !$shareTemplates && eZTemplateNodeTool::isConstantElement( $parameters[0] ) &&
+                     !self::foldsHost( $parameters ) )
                 {
                     $url = eZTemplateNodeTool::elementConstantValue( $parameters[0] );
 
                     $serverURL = isset( $parameters[2] ) ? eZTemplateNodeTool::elementConstantValue( $parameters[2] ) : eZURI::getTransformURIMode();
 
-                    eZURI::transformURI( $url, false, $serverURL );
+                    $absolute = !eZURI::transformURI( $url, false, $serverURL );
+                    if ( $absolute && $this->applyQuotes( $url, $parameters[1], true ) !== false )
+                        $url = self::escapeAbsoluteURL( $url );
 
                     $url = $this->applyQuotes( $url, $parameters[1] );
                     return array( eZTemplateNodeTool::createStringElement( $url ) );
                 }
-                else if ( $shareTemplates && eZTemplateNodeTool::isConstantElement( $parameters[0] ) )
+                else if ( eZTemplateNodeTool::isConstantElement( $parameters[0] ) )
                 {
                     $url = eZTemplateNodeTool::elementConstantValue( $parameters[0] );
 
@@ -272,15 +304,17 @@ class eZURLOperator
                         $parameter = "eZURI::getTransformURIMode()";
                     }
 
+                    $useTmp = true;
+                    ++$tmpCount; // %tmp1%: the link
+                    // %tmp2%: transformURI() gives back false for a link it did not change (a scheme or //host)
+                    $absoluteVar = '%tmp' . ++$tmpCount . '%';
                     $code = <<<CODEPIECE
 
 %tmp1% = %1%;
-eZURI::transformURI( %tmp1%, false, $parameter );
+$absoluteVar = !eZURI::transformURI( %tmp1%, false, $parameter );
 
 CODEPIECE;
                     unset( $parameter );
-                    $useTmp = true;
-                    ++$tmpCount;
 
                 }
                 else
@@ -297,9 +331,10 @@ CODEPIECE;
                         $parameter = "eZURI::getTransformURIMode()";
                     }
 
+                    $absoluteVar = '%tmp' . ++$tmpCount . '%';
                     $code = <<<CODEPIECE
 
-eZURI::transformURI( %1%, false, $parameter );
+$absoluteVar = !eZURI::transformURI( %1%, false, $parameter );
 
 CODEPIECE;
                     unset( $parameter );
@@ -310,7 +345,8 @@ CODEPIECE;
 
             case $this->URLRootName:
             {
-                if ( !$shareTemplates && eZTemplateNodeTool::isConstantElement( $parameters[0] ) )
+                if ( !$shareTemplates && eZTemplateNodeTool::isConstantElement( $parameters[0] ) &&
+                     !self::foldsHost( $parameters ) )
                 {
                     $url = eZTemplateNodeTool::elementConstantValue( $parameters[0] );
 
@@ -329,7 +365,7 @@ CODEPIECE;
                     $url = $this->applyQuotes( $url, $parameters[1] );
                     return array( eZTemplateNodeTool::createStringElement( $url ) );
                 }
-                else if ( $shareTemplates && eZTemplateNodeTool::isConstantElement( $parameters[0] ) )
+                else if ( eZTemplateNodeTool::isConstantElement( $parameters[0] ) )
                 {
                     $url = eZTemplateNodeTool::elementConstantValue( $parameters[0] );
 
@@ -535,6 +571,18 @@ CODEPIECE;
                  '}' . "\n";
         }
 
+        // An absolute link that goes into quotes is escaped for the HTML attribute, as transformURI() escapes
+        // the links it builds. Measured without it: a $url of 'https://a.example/" onmouseover="alert(1)' in
+        // <a href={$url|ezurl}> gave <a href="https://a.example/" onmouseover="alert(1)">, the attribute closed
+        // and a handler added. Not for quote 'no': that output also goes into headers, mails and scripts.
+        $escapeAbsoluteCode = '';
+        if ( $absoluteVar !== false )
+        {
+            $target = $useTmp ? '%tmp1%' : '%1%';
+            $escapeAbsoluteCode = 'if ( ' . $absoluteVar . ' )' . "\n" .
+                                  '    ' . $target . ' = eZURLOperator::escapeAbsoluteURL( ' . $target . ' );' . "\n";
+        }
+
         if ( count( $parameters ) > $paramCount )
         {
             if ( eZTemplateNodeTool::isConstantElement( $parameters[$paramCount] ) )
@@ -549,6 +597,7 @@ CODEPIECE;
                     $quote = false;
                 if ( $quote !== false )
                 {
+                    $code .= $escapeAbsoluteCode;
                     $values[] = array( eZTemplateNodeTool::createStringElement( $quote ) );
                     if ( $useTmp )
                     {
@@ -568,12 +617,14 @@ CODEPIECE;
                     $code .= 'switch (%' . count( $values ) . '%)'          . "\n" .
                              '{'                                            . "\n" .
                              '    case \'single\':'                         . "\n" .
+                             $escapeAbsoluteCode .
                              '         %tmp1% = \'\\\'\' . %tmp1% . \'\\\'\' ;'  . "\n" .
                              '         break;'                              . "\n" .
                              '    case \'no\':'                             . "\n" .
                              '         break;'                              . "\n" .
                              '     default:'                                . "\n" .
-                             '         %tmp1 = \'"\' . %tmp1% . \'"\' ;'     . "\n" .
+                             $escapeAbsoluteCode .
+                             '         %tmp1% = \'"\' . %tmp1% . \'"\' ;'    . "\n" .
                              '}'  . "\n";
                 }
                 else
@@ -581,11 +632,13 @@ CODEPIECE;
                     $code .= 'switch (%' . count( $values ) . '%)'          . "\n" .
                              '{'                                            . "\n" .
                              '    case \'single\':'                         . "\n" .
+                             $escapeAbsoluteCode .
                              '         %1% = \'\\\'\' . %1% . \'\\\'\' ;'   . "\n" .
                              '         break;'                              . "\n" .
                              '    case \'no\':'                             . "\n" .
                              '         break;'                              . "\n" .
                              '     default:'                                . "\n" .
+                             $escapeAbsoluteCode .
                              '         %1% = \'"\' . %1% . \'"\' ;'         . "\n" .
                              '}'  . "\n";
                 }
@@ -593,6 +646,7 @@ CODEPIECE;
         }
         else
         {
+            $code .= $escapeAbsoluteCode;
             $quote = '"';
             $values[] = array( eZTemplateNodeTool::createStringElement( $quote ) );
             if ( $useTmp )
@@ -678,6 +732,8 @@ CODEPIECE;
 
     function modify( $tpl, $operatorName, $operatorParameters, $rootNamespace, $currentNamespace, &$operatorValue, $namedParameters, $placement )
     {
+        // ezurl and ezroot: true when the link was given back untouched (a scheme or //host)
+        $absolute = false;
         switch ( $operatorName )
         {
             case $this->ININameHasVariable:
@@ -870,7 +926,7 @@ CODEPIECE;
 
             case $this->URLName:
             {
-                eZURI::transformURI( $operatorValue, false, $namedParameters['server_url'] );
+                $absolute = !eZURI::transformURI( $operatorValue, false, $namedParameters['server_url'] );
 
             } break;
 
@@ -878,7 +934,10 @@ CODEPIECE;
             {
                 if ( preg_match( "#^[a-zA-Z0-9]+:#", $operatorValue ) or
                      substr( $operatorValue, 0, 2 ) == '//' )
-                     break;
+                {
+                    $absolute = true;
+                    break;
+                }
                 if ( strlen( $operatorValue ) > 0 and
                      $operatorValue[0] != '/' )
                     $operatorValue = '/' . $operatorValue;
@@ -949,7 +1008,26 @@ CODEPIECE;
             $operatorValue = $http->createRedirectUrl( $operatorValue, array( 'pre_url' => false ) );
         }
         if ( $quote !== false )
+        {
+            // The same as in urlTransformation(): an absolute link in quotes is escaped for the attribute
+            if ( $absolute )
+                $operatorValue = self::escapeAbsoluteURL( $operatorValue );
             $operatorValue = $quote . $operatorValue . $quote;
+        }
+    }
+
+    /**
+     * Escapes a link that eZURI::transformURI() gave back untouched (one with a scheme, such as https: or
+     * mailto:, or a protocol-relative //host one) for an HTML attribute, exactly as transformURI() escapes
+     * the links it builds: an &amp; already in it stays &amp;. ezurl and ezroot call it when they put the
+     * link in quotes. It does not make a link safe to follow: a javascript: link stays one.
+     *
+     * @param string $url
+     * @return string
+     */
+    public static function escapeAbsoluteURL( $url )
+    {
+        return str_replace( '&amp;amp;', '&amp;', htmlspecialchars( (string)$url, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) );
     }
 
     /*!
@@ -976,7 +1054,7 @@ CODEPIECE;
         }
 
         $operatorValue = $sys->wwwDir() . '/' . $filePath;
-        $operatorValue = htmlspecialchars( $operatorValue );
+        $operatorValue = htmlspecialchars( $operatorValue, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
 
         return $operatorValue;
     }
@@ -1009,7 +1087,7 @@ CODEPIECE;
         }
 
         $operatorValue = $skipSlash ? $imgPath : $sys->wwwDir() . '/' . $imgPath;
-        $operatorValue = htmlspecialchars( $operatorValue );
+        $operatorValue = htmlspecialchars( $operatorValue, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
 
         return $operatorValue;
     }

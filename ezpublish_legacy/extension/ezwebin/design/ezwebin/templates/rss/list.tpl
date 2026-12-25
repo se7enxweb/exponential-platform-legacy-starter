@@ -1,7 +1,6 @@
 {ezscript_require( 'tools/ezjsselection.js' )}
+{ezscript( array( 'ezwebin_actions.js' ) )}
 <div class="border-box">
-<div class="border-tl"><div class="border-tr"><div class="border-tc"></div></div></div>
-<div class="border-ml"><div class="border-mr"><div class="border-mc float-break">
 
 {* Export window. *}
 <form name="rssexportslist" method="post" action={'rss/list'|ezurl}>
@@ -11,7 +10,7 @@
 {section show=$rssexport_list}
 <table class="list" cellspacing="0">
 <tr>
-    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} alt="{'Invert selection'|i18n( 'design/ezwebin/rss/list' )}" onclick="ezjs_toggleCheckboxes( document.rssexportslist, 'DeleteIDArray[]' ); return false;" title="{'Invert selection.'|i18n( 'design/ezwebin/rss/list' )}" /></th>
+    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} alt="{'Invert selection'|i18n( 'design/ezwebin/rss/list' )}" data-ezwebin-form="rssexportslist" data-ezwebin-toggle-checkboxes="DeleteIDArray[]" title="{'Invert selection.'|i18n( 'design/ezwebin/rss/list' )}"></th>
     <th>{'Name'|i18n( 'design/ezwebin/rss/list' )}</th>
     <th>{'Version'|i18n( 'design/ezwebin/rss/list' )}</th>
     <th>{'Status'|i18n( 'design/ezwebin/rss/list' )}</th>
@@ -23,7 +22,7 @@
 <tr class="{$RSSExports.sequence}">
 
     {* Remove. *}
-    <td><input type="checkbox" name="DeleteIDArray[]" value="{$RSSExports.item.id}" title="{'Select RSS export for removal.'|i18n( 'design/ezwebin/rss/list' )}" /></td>
+    <td><input type="checkbox" name="DeleteIDArray[]" value="{$RSSExports.item.id}" title="{'Select RSS export for removal.'|i18n( 'design/ezwebin/rss/list' )}"></td>
 
     {* Name. *}
     <td>{section show=$RSSExports.item.active|eq( 1 )} <a href={concat( 'rss/feed/', $RSSExports.item.access_url )|ezurl}>{$RSSExports.item.title|wash}</a>{section-else}{$RSSExports.item.title|wash}{/section}</td>
@@ -41,7 +40,7 @@
     <td>{$RSSExports.item.modified|l10n( shortdatetime )}</td>
 
     {* Edit. *}
-    <td><a href={concat( 'rss/edit_export/', $RSSExports.item.id )|ezurl}><img class="button" src={'edit.gif'|ezimage} width="16" height="16" alt="{'Edit'|i18n( 'design/ezwebin/rss/list' )}" title="{'Edit the <%name> RSS export.'|i18n('design/ezwebin/rss/list',, hash( '%name', $RSSExports.item.title) )|wash}" /></a></td>
+    <td><a href={concat( 'rss/edit_export/', $RSSExports.item.id )|ezurl}><img class="button" src={'edit.gif'|ezimage} width="16" height="16" alt="{'Edit'|i18n( 'design/ezwebin/rss/list' )}" title="{'Edit the <%name> RSS export.'|i18n('design/ezwebin/rss/list',, hash( '%name', $RSSExports.item.title) )|wash}"></a></td>
 
 </tr>
 {/section}
@@ -53,9 +52,8 @@
 {/section}
 
 <div class="block">
-    <input type="submit" name="RemoveExportButton" value="{'Remove selected'|i18n( 'design/ezwebin/rss/list' )}" title="{'Remove selected RSS exports.'|i18n( 'design/ezwebin/rss/list' ) }" {section show=$rssexport_list|not}class="button-disabled" disabled="disabled"{section-else}class="button"{/section}
-/>
-    <input class="button" type="submit" name="NewExportButton" value="{'New export'|i18n( 'design/ezwebin/rss/list' )}" title="{'Create a new RSS export.'|i18n( 'design/ezwebin/rss/list' )}" />
+    <input type="submit" name="RemoveExportButton" value="{'Remove selected'|i18n( 'design/ezwebin/rss/list' )}" title="{'Remove selected RSS exports.'|i18n( 'design/ezwebin/rss/list' ) }" {section show=$rssexport_list|not}class="button-disabled" disabled="disabled"{section-else}class="button"{/section}>
+    <input class="button" type="submit" name="NewExportButton" value="{'New export'|i18n( 'design/ezwebin/rss/list' )}" title="{'Create a new RSS export.'|i18n( 'design/ezwebin/rss/list' )}">
 </div>
 
 </form>
@@ -68,7 +66,7 @@
 {section show=$rssimport_list}
 <table class="list" cellspacing="0">
 <tr>
-    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} alt="{'Invert selection'|i18n( 'design/ezwebin/rss/list' )}" onclick="ezjs_toggleCheckboxes( document.rssimportslist, 'DeleteIDArrayImport[]' ); return false;" title="{'Invert selection.'|i18n( 'design/ezwebin/rss/list' )}" /></th>
+    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} alt="{'Invert selection'|i18n( 'design/ezwebin/rss/list' )}" data-ezwebin-form="rssimportslist" data-ezwebin-toggle-checkboxes="DeleteIDArrayImport[]" title="{'Invert selection.'|i18n( 'design/ezwebin/rss/list' )}"></th>
     <th>{'Name'|i18n( 'design/ezwebin/rss/list' )}</th>
     <th>{'Status'|i18n( 'design/ezwebin/rss/list' )}</th>
     <th>{'Modifier'|i18n( 'design/ezwebin/rss/list' )}</th>
@@ -79,7 +77,7 @@
 <tr class="{$RSSImports.sequence}">
 
     {* Remove. *}
-    <td><input type="checkbox" name="DeleteIDArrayImport[]" value="{$RSSImports.item.id}" title="{'Select RSS import for removal.'|i18n( 'design/ezwebin/rss/list' )}" /></td>
+    <td><input type="checkbox" name="DeleteIDArrayImport[]" value="{$RSSImports.item.id}" title="{'Select RSS import for removal.'|i18n( 'design/ezwebin/rss/list' )}"></td>
 
     {* Name. *}
     <td>{$RSSImports.item.name|wash}</td>
@@ -94,7 +92,7 @@
     <td>{$RSSImports.item.modified|l10n( shortdatetime )}</td>
 
     {* Edit. *}
-    <td><a href={concat( 'rss/edit_import/', $RSSImports.item.id )|ezurl}><img class="button" src={'edit.gif'|ezimage} width="16" height="16" alt="{'Edit'|i18n( 'design/ezwebin/rss/list' )}" title="{'Edit the <%name> RSS import.'|i18n('design/ezwebin/rss/list',, hash( '%name', $RSSImports.item.name) )|wash }" /></a></td>
+    <td><a href={concat( 'rss/edit_import/', $RSSImports.item.id )|ezurl}><img class="button" src={'edit.gif'|ezimage} width="16" height="16" alt="{'Edit'|i18n( 'design/ezwebin/rss/list' )}" title="{'Edit the <%name> RSS import.'|i18n('design/ezwebin/rss/list',, hash( '%name', $RSSImports.item.name) )|wash }"></a></td>
 
 </tr>
 {/section}
@@ -106,12 +104,10 @@
 {/section}
 
 <div class="block">
-    <input {section show=$rssimport_list|count}class="button"{section-else}class="button-disabled" disabled="disabled"{/section} type="submit" name="RemoveImportButton" value="{'Remove selected'|i18n( 'design/ezwebin/rss/list' )}" title="{'Remove selected RSS imports.'|i18n( 'design/ezwebin/rss/list' ) }" />
-    <input class="button" type="submit" name="NewImportButton" value="{'New import'|i18n( 'design/ezwebin/rss/list' )}" title="{'Create a new RSS import.'|i18n( 'design/ezwebin/rss/list' )}" />
+    <input {section show=$rssimport_list|count}class="button"{section-else}class="button-disabled" disabled="disabled"{/section} type="submit" name="RemoveImportButton" value="{'Remove selected'|i18n( 'design/ezwebin/rss/list' )}" title="{'Remove selected RSS imports.'|i18n( 'design/ezwebin/rss/list' ) }">
+    <input class="button" type="submit" name="NewImportButton" value="{'New import'|i18n( 'design/ezwebin/rss/list' )}" title="{'Create a new RSS import.'|i18n( 'design/ezwebin/rss/list' )}">
 </div>
 
 </form>
 
-</div></div></div>
-<div class="border-bl"><div class="border-br"><div class="border-bc"></div></div></div>
 </div>

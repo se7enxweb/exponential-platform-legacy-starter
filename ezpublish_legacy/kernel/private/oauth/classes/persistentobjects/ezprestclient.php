@@ -2,6 +2,7 @@
 /**
  * File containing the definition of the RestClient persistent object.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -15,7 +16,7 @@ $def->class = "ezpRestClient";
 $def->idProperty = new ezcPersistentObjectIdProperty;
 $def->idProperty->columnName = 'id';
 $def->idProperty->propertyName = 'id';
-$def->idProperty->generator = new ezcPersistentGeneratorDefinition( 'ezcPersistentSequenceGenerator', array( "sequence" => "ezprest_clients_s" ) );
+$def->idProperty->generator = new ezcPersistentGeneratorDefinition( 'expPersistentSerialGenerator' );
 
 $def->properties['name'] = new ezcPersistentObjectProperty;
 $def->properties['name']->columnName = 'name';
@@ -41,6 +42,11 @@ $def->properties['endpoint_uri'] = new ezcPersistentObjectProperty;
 $def->properties['endpoint_uri']->columnName = 'endpoint_uri';
 $def->properties['endpoint_uri']->propertyName = 'endpoint_uri';
 $def->properties['endpoint_uri']->propertyType = ezcPersistentObjectProperty::PHP_TYPE_STRING;
+
+$def->properties['redirect_uris'] = new ezcPersistentObjectProperty;
+$def->properties['redirect_uris']->columnName = 'redirect_uris';
+$def->properties['redirect_uris']->propertyName = 'redirect_uris';
+$def->properties['redirect_uris']->propertyType = ezcPersistentObjectProperty::PHP_TYPE_STRING;
 
 $def->properties['owner_id'] = new ezcPersistentObjectProperty;
 $def->properties['owner_id']->columnName = 'owner_id';

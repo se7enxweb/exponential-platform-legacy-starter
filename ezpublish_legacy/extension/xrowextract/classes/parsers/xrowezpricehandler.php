@@ -2,10 +2,12 @@
 
 class XroweZPriceHandler extends XrowBaseHandler
 {
-    public function exportAttribute( &$attribute )
+    /** @param eZContentObjectAttribute $attribute */
+    public function exportAttribute( &$attribute ): string
     {
         $locale = eZLocale::instance();
-        $content = $locale->formatCleanCurrency( $attribute->content()->attribute( 'inc_vat_price') );
+        $price = $attribute->content();
+        $content = $price instanceof eZPrice ? $locale->formatCleanCurrency( $price->attribute( 'inc_vat_price' ) ) : '';
         return $this->escape( $content );
     }
 }

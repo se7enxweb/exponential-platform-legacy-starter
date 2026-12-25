@@ -1,35 +1,14 @@
 <?php
+// @description Export the collected information of the objects in cie.ini [CieSettings] Collection[] to SYLK files
 /**
  * File containing the eZCollectExport ExportSylk Cronjob.
  *
- * @copyright Copyright (C) 1999 - 2017 Brookins Consulting. All rights reserved.
- * @license http://www.gnu.org/licenses/gpl-2.0.txt GNU General Public License v2 (or any later version)
- * @version //autogentag//
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
  * @package bccie
  */
 
 // Settings
-$ini = eZINI::instance( "cie.ini" );
 
-$debug = $ini->variable( 'CieSettings', 'Debug' ) == 'enabled' ? true : false;
-$collection = $ini->variable( "CieSettings", "Collection" );
-$dir = $ini->variable( "CieSettings", "Directory" );
-$format = $ini->variable( "CieSettings", "SylkFormat" );
-$separator = $ini->variable( "CieSettings", "SylkSeparator" );
-$limitedRange = $ini->variable( "CieSettings", "ExportLimitedRange" ) == 'enabled' ? true : false;
-$removeExported = $ini->variable( "CieSettings", "RemoveExported" ) == 'enabled' ? true : false;
-
-// Test range
-if ( $limitedRange == true )
-{
-    $days = $ini->variable( "CieSettings", "DateRangeToExport" );
-}
-else
-{
-    $days = false;
-}
-
-// Export collections
-exportCollections( $collection, $dir, $format, $separator, $days, $removeExported, $debug );
-
-?>
+// The code is in extension/bccie/classes/runnable/cronjobs/exportsylk.php (#207); this file is the entry point.
+return \Exponential\Cronjob\Extension\Bccie\Exportsylk::main( __FILE__, get_defined_vars() );

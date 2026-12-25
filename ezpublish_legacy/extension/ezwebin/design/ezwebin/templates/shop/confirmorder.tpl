@@ -1,6 +1,4 @@
 <div class="border-box">
-<div class="border-tl"><div class="border-tr"><div class="border-tc"></div></div></div>
-<div class="border-ml"><div class="border-mr"><div class="border-mc float-break">
 
 <div class="shop-confirmorder">
 
@@ -13,13 +11,9 @@
 
 </div>
 
-</div></div></div>
-<div class="border-bl"><div class="border-br"><div class="border-bc"></div></div></div>
 </div>
 
 <div class="border-box">
-<div class="border-tl"><div class="border-tr"><div class="border-tc"></div></div></div>
-<div class="border-ml"><div class="border-mr"><div class="border-mc float-break">
 
 <div class="shop-confirmorder">
 
@@ -65,7 +59,7 @@
 </tr>
 {section name=ProductItem loop=$order.product_items show=$order.product_items sequence=array(bglight,bgdark)}
 <tr class="bglight">
-    <td colspan="6">    <input type="hidden" name="ProductItemIDList[]" value="{$ProductItem:item.id}" />
+    <td colspan="6">    <input type="hidden" name="ProductItemIDList[]" value="{$ProductItem:item.id}">
     <a href={concat("/content/view/full/",$ProductItem:item.node_id,"/")|ezurl}>{$ProductItem:item.object_name}</a></td>
 </tr>
 <tr class="bgdark">
@@ -90,7 +84,7 @@
 </tr>
 {section show=$ProductItem:item.item_object.option_list}
 <tr>
-  <td colspan="6" style="padding: 0;">
+  <td colspan="6" class="cell-flush">
      <table width="100%" cellpadding="0" cellspacing="0">
 <tr>
 <td colspan="3">
@@ -160,14 +154,12 @@
 </table>
 
 <div class="buttonblock">
-<input class="button" type="submit" name="CancelButton" value="{'Cancel'|i18n('design/ezwebin/shop/confirmorder')}" /> &nbsp;
-<input class="button" type="submit" name="ConfirmOrderButton" value="{'Confirm'|i18n('design/ezwebin/shop/confirmorder')}" /> &nbsp;
+<input class="button" type="submit" name="CancelButton" value="{'Cancel'|i18n('design/ezwebin/shop/confirmorder')}"> &nbsp;
+<input class="button" type="submit" name="ConfirmOrderButton" value="{'Confirm'|i18n('design/ezwebin/shop/confirmorder')}"> &nbsp;
 </div>
 
 </form>
 
 </div>
 
-</div></div></div>
-<div class="border-bl"><div class="border-br"><div class="border-bc"></div></div></div>
 </div>

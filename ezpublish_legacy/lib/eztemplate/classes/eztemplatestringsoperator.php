@@ -2,6 +2,7 @@
 /**
  * File containing the eZTemplateStringsOperator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -551,11 +552,11 @@ class eZTemplateStringsOperator
                 // metaphone( string [, max_phonemes] )
                 if ( $paramCount >= 1 )
                 {
-                    $operatorValue = metaphone( $str, (int) $params[0] );
+                    $operatorValue = expPhpCompat::metaphone( $str, (int) $params[0] );
                 }
                 else
                 {
-                    $operatorValue = metaphone( $str );
+                    $operatorValue = expPhpCompat::metaphone( $str );
                 }
                 break;
 
@@ -753,7 +754,7 @@ class eZTemplateStringsOperator
                 // strcoll( str1, str2 ) — locale-based comparison; str2 required
                 if ( $paramCount >= 1 )
                 {
-                    $operatorValue = strcoll( $str, (string) $params[0] );
+                    $operatorValue = expPhpCompat::strcoll( $str, (string) $params[0] );
                 }
                 else
                 {
@@ -1124,7 +1125,8 @@ class eZTemplateStringsOperator
                 // Supports scalar and array search/replace patterns.
                 if ( $paramCount >= 2 )
                 {
-                    $operatorValue = str_replace( $params[0], $params[1], $operatorValue );
+                    // a null value (an unset attribute) is replaced in as ''
+                    $operatorValue = str_replace( $params[0], $params[1], $operatorValue ?? '' );
                 }
                 else
                 {

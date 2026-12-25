@@ -1,6 +1,4 @@
 <div class="border-box">
-<div class="border-tl"><div class="border-tr"><div class="border-tc"></div></div></div>
-<div class="border-ml"><div class="border-mr"><div class="border-mc float-break">
 
 <div class="content-view-full">
     <div class="class-{$node.object.class_identifier}">
@@ -53,10 +51,10 @@
                                                       'contentobject', $node,
                                                       'contentclass_id', 'comment' ) )}
                     <form method="post" action={"content/action"|ezurl}>
-                    <input type="hidden" name="ClassIdentifier" value="comment" />
-                    <input type="hidden" name="NodeID" value="{$node.object.main_node.node_id}" />
-                    <input type="hidden" name="ContentLanguageCode" value="{ezini( 'RegionalSettings', 'ContentObjectLocale', 'site.ini')}" />
-                    <input class="button new_comment" type="submit" name="NewButton" value="{'New comment'|i18n( 'design/ezwebin/full/article' )}" />
+                    <input type="hidden" name="ClassIdentifier" value="comment">
+                    <input type="hidden" name="NodeID" value="{$node.object.main_node.node_id}">
+                    <input type="hidden" name="ContentLanguageCode" value="{ezini( 'RegionalSettings', 'ContentObjectLocale', 'site.ini')}">
+                    <input class="button new_comment" type="submit" name="NewButton" value="{'New comment'|i18n( 'design/ezwebin/full/article' )}">
                     </form>
                 {else}
                     {if ezmodule( 'user/register' )}
@@ -113,6 +111,4 @@
     </div>
 </div>
 
-</div></div></div>
-<div class="border-bl"><div class="border-br"><div class="border-bc"></div></div></div>
 </div>

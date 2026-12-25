@@ -4,6 +4,11 @@
                '%order_status', $order.status_name|wash ) )}</h1>
 
     {shop_account_view_gui view=html order=$order}
+
+    {* the store (siteaccess) the order was placed in, by the name the customer knows it by *}
+    {if $order.store_name}
+    <p class="shop-order-store"><strong>{'Shop'|i18n( 'design/admin/parts/shop/menu' )}:</strong> {$order.store_name|wash}</p>
+    {/if}
     {def $currency = fetch( 'shop', 'currency', hash( 'code', $order.productcollection.currency_code ) )
          $locale = false()
          $symbol = false()}
@@ -35,7 +40,7 @@
     {section var=product_item loop=$order.product_items sequence=array(bglight,bgdark)}
     <tr>
         <td class="{$product_item.sequence} product-name" colspan="6">
-        <a href={concat("/content/view/full/",$product_item.node_id,"/")|ezurl}>{$product_item.object_name|wash}</a>
+        {if $product_item.item_object.contentobject.main_node}<a href={$product_item.item_object.contentobject.main_node.url_alias|ezurl}>{$product_item.object_name|wash}</a>{else}{$product_item.object_name|wash}{/if}
         </td>
     </tr>
     <tr>

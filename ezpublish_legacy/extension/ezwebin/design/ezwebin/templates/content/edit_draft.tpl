@@ -10,8 +10,6 @@
 {/section}
 
 <div class="border-box">
-<div class="border-tl"><div class="border-tr"><div class="border-tc"></div></div></div>
-<div class="border-ml"><div class="border-mr"><div class="border-mc float-break">
 
 <div class="content-edit-draft">
 
@@ -111,15 +109,15 @@
 </table>
 
 {section show=and($has_own_drafts,$has_other_drafts)}
-    <input class="defaultbutton" type="submit" name="EditButton" value="{'Edit'|i18n('design/ezwebin/content/edit_draft')}" />
-    <input class="button" type="submit" name="NewDraftButton" value="{'New draft'|i18n('design/ezwebin/content/edit_draft')}" />
+    <input class="defaultbutton" type="submit" name="EditButton" value="{'Edit'|i18n('design/ezwebin/content/edit_draft')}">
+    <input class="button" type="submit" name="NewDraftButton" value="{'New draft'|i18n('design/ezwebin/content/edit_draft')}">
 {section-else}
     {section show=$has_own_drafts}
-        <input class="defaultbutton" type="submit" name="EditButton" value="{'Edit'|i18n('design/ezwebin/content/edit_draft')}" />
-        <input class="button" type="submit" name="NewDraftButton" value="{'New draft'|i18n('design/ezwebin/content/edit_draft')}" />
+        <input class="defaultbutton" type="submit" name="EditButton" value="{'Edit'|i18n('design/ezwebin/content/edit_draft')}">
+        <input class="button" type="submit" name="NewDraftButton" value="{'New draft'|i18n('design/ezwebin/content/edit_draft')}">
     {/section}
     {section show=$has_other_drafts}
-        <input class="defaultbutton" type="submit" name="NewDraftButton" value="{'New draft'|i18n('design/ezwebin/content/edit_draft')}" />
+        <input class="defaultbutton" type="submit" name="NewDraftButton" value="{'New draft'|i18n('design/ezwebin/content/edit_draft')}">
     {/section}
 {/section}
 
@@ -128,6 +126,4 @@
 
 </div>
 
-</div></div></div>
-<div class="border-bl"><div class="border-br"><div class="border-bc"></div></div></div>
 </div>

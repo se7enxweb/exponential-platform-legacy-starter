@@ -1,8 +1,6 @@
-{* Add an "Upload multiple files" item in Subitems context menu*}
+{* Add an "Upload multiple files" item in Subitems context menu, declared in data-menu-url (no inline script);
+   ezmultiupload_menu.js adds it to menuArray for an older ezpopupmenu.js *}
 <hr/>
-<script type="text/javascript">
-menuArray['SubitemsContextMenu']['elements']['child-menu-multiupload'] = new Array();
-menuArray['SubitemsContextMenu']['elements']['child-menu-multiupload']['url'] = {"/ezmultiupload/upload/%nodeID%"|ezurl};
-</script>
+<a id="child-menu-multiupload" data-menu-url={"/ezmultiupload/upload/%nodeID%"|ezurl} href="#">{"Upload multiple files"|i18n("design/admin/popupmenu")}</a>
 
-<a id="child-menu-multiupload" href="#" onmouseover="ezpopmenu_mouseOver( 'ContextMenu' )" >{"Upload multiple files"|i18n("design/admin/popupmenu")}</a>
+{ezscript( array( 'ezmultiupload_menu.js' ) )}

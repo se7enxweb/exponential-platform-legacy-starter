@@ -1,139 +1,37 @@
-{literal}
-<!--[if IE 6]>
-<style>
-.controlbar-fixed #preview-link, .controlbar-fixed #preview-spacer
-{
-display:none;
-}
-</style>
-<![endif]-->
-{/literal}
-{ezscript_require( array( 'ezjsc::yui3', 'ezautosubmit.js' ) )}
 {if ezini( 'AutosaveSettings', 'HidePreviewLink', 'autosave.ini' )|eq( 'enabled' ) }
 {def $as_ajax_request = 'ezjscore/call/ezautosave::savedraft' }
 {else}
 {def $as_ajax_request = 'ezjscore/call/ezautosave::savedraftpreview' }
 {/if}
-<script type="text/javascript">
-
-YUI(YUI3_config).use('ezautosubmit', 'ezcontentpreview', 'node-base', 'node-style', function (Y) {ldelim}
-
-    var as = new Y.eZ.AutoSubmit({ldelim}
-
-            form: '#editform',
-            ignoreClass: 'no-autosave',
-            action: {concat( $as_ajax_request, '::', $object.id, '::', $edit_version, '::', $edit_language, '?ContentType=javascript' )|ezurl},
-            interval: {ezini( 'AutosaveSettings', 'Interval', 'autosave.ini' )|int()},
-            trackUserInput: {cond( ezini( 'AutosaveSettings', 'TrackUserInput', 'autosave.ini')|eq( 'enabled' ), "true", "false" )},
-            enabled: function () {ldelim}
-
-                var ieDisableWithPassword = [{ezini( 'BrowserWorkarounds', 'IEDisableWithPassword', 'autosave.ini' )|implode( ', ')}];
-
-                if ( ieDisableWithPassword.indexOf(Y.UA.ie) !== -1 ) {ldelim}
-
-                    return (Y.one(this.conf.form).all("input[type=password]").size() == 0);
-                {rdelim}
-
-                return true;
-            {rdelim}
-
-        {rdelim}),
-        messages = {ldelim}
-
-            error: "{'An error occurred while autosaving the draft'|i18n( 'design/admin2/autosave' )|wash( 'javascript' )}",
-            saving: "{'The draft is being saved'|i18n( 'design/admin2/autosave' )|wash( 'javascript' )}"
-        {rdelim},
-        preview = new Y.eZ.ContentPreview({ldelim}
-
-            texts: {ldelim}
-
-                loading: "{'Loading...'|i18n( 'design/admin2/preview' )|wash( 'javascript' )}",
-                error: "{'An error occurred.'|i18n( 'design/admin2/preview' )|wash( 'javascript' )}",
-                preview: "{'Preview'|i18n( 'design/admin2/preview' )|wash( 'javascript' )}"
-            {rdelim},
-            topPosition: Y.one('#controlbar-top .box-bc').getStyle('height')
-        {rdelim}),
-        timer = false, place;
-
-    {literal}
-
-    as.on('abort', function() {
-        place.removeClass('as-saving')
-             .removeClass('as-error')
-             .removeClass('as-success')
-             .setContent('');
-    });
-
-    as.on('error', function (e) {
-        if ( timer ) {
-            timer.cancel();
-        }
-        place.removeClass('as-saving')
-             .removeClass('as-success')
-             .addClass('as-error')
-             .setContent('<span>' + messages.error + '</span>');
-        if ( e.json && e.json.error_text ) {
-            place.setAttribute('title', e.json.error_text);
-            preview.error(e.json.error_text);
-        } else {
-            preview.error();
-        }
-    });
-
-    as.on('init', function () {
-        var that = this;
-        Y.one('#controlbar-top .button-right').prepend(
-            '<em id="ez-as-place"></em>'
-        );
-        place = Y.one('#ez-as-place');
-        preview.init();
-{/literal}
-        {if ezini( 'AutosaveSettings', 'HideStoreDraftButton', 'autosave.ini' )|eq( 'enabled' )}Y.all(this.conf.form + ' input[name=StoreButton]').each(function () {ldelim} this.hide() {rdelim});{/if}
-        {if ezini( 'AutosaveSettings', 'HidePreviewLink', 'autosave.ini' )|eq( 'enabled' )}Y.all(this.conf.form + ' #preview-link').each(function () {ldelim} this.hide() {rdelim});{/if}
-{literal}
-        Y.on('beforeunload', function (e) {
-            setTimeout(function () {
-                that.submit("StoreExitButton=1");
-            }, 0);
-        });
-    });
-
-    as.on('beforesave', function () {
-        place.addClass('as-saving')
-             .removeClass('as-error')
-             .removeClass('as-success')
-             .setContent(messages.saving)
-             .setAttribute('title', '');
-        preview.loading();
-    });
-
-    as.on('success', function (e) {
-        var counter = 0,
-            msgAgo = e.json.content.message_ago,
-            updateMsg = function () {
-                var n = msgAgo.replace(counter, counter + 1);
-                place.setContent(place.getContent().replace(msgAgo, n));
-                msgAgo = n;
-                counter++;
-            };
-
-        place.removeClass('as-error')
-             .removeClass('as-saving')
-             .addClass('as-success')
-             .setContent(e.json.content.message_success + ' ' + msgAgo)
-             .setAttribute('title', '');
-        if ( !preview.collapsible.conf.collapsed ) {
-            preview.setContent(e.json.content.preview);
-        }
-        if ( timer ) {
-            timer.cancel();
-        }
-        timer = Y.later(60000, this, updateMsg, [], true);
-    });
-
-    as.start();
-    {/literal}
-
-{rdelim});
-
-</script>
+{* The settings of the autosave as data; javascript/ezautosave/autosave_admin.js reads them and starts it on
+   Exponential UI (exp::autosave), so the edit page carries no inline script. Printed with < and > as \u003c and
+   \u003e: json_encode leaves "<!--" as it is, and "<!--<script>" in a text would make the browser skip the scripts
+   after the block. *}
+{set-block variable=$as_settings_json}
+{ldelim}
+    "action": {json_encode( concat( $as_ajax_request, '::', $object.id, '::', $edit_version, '::', $edit_language, '?ContentType=javascript' )|ezurl( 'no' ) )},
+    "interval": {ezini( 'AutosaveSettings', 'Interval', 'autosave.ini' )|int()},
+    "trackUserInput": {cond( ezini( 'AutosaveSettings', 'TrackUserInput', 'autosave.ini')|eq( 'enabled' ), "true", "false" )},
+    "ieDisableWithPassword": {json_encode( ezini( 'BrowserWorkarounds', 'IEDisableWithPassword', 'autosave.ini' ) )},
+    "messages": {ldelim}
+        "error": {json_encode( 'An error occurred while autosaving the draft'|i18n( 'design/admin2/autosave' ) )},
+        "saving": {json_encode( 'The draft is being saved'|i18n( 'design/admin2/autosave' ) )}
+    {rdelim},
+    "previewTexts": {ldelim}
+        "loading": {json_encode( 'Loading...'|i18n( 'design/admin2/preview' ) )},
+        "error": {json_encode( 'An error occurred.'|i18n( 'design/admin2/preview' ) )},
+        "preview": {json_encode( 'Preview'|i18n( 'design/admin2/preview' ) )}
+    {rdelim},
+    "hideStoreButton": {cond( ezini( 'AutosaveSettings', 'HideStoreDraftButton', 'autosave.ini' )|eq( 'enabled' ), "true", "false" )},
+    "hidePreviewLink": {cond( ezini( 'AutosaveSettings', 'HidePreviewLink', 'autosave.ini' )|eq( 'enabled' ), "true", "false" )}
+{rdelim}
+{/set-block}
+<script type="application/json" id="ezautosave-settings">{$as_settings_json|explode( '<' )|implode( '\u003c' )|explode( '>' )|implode( '\u003e' )}</script>
+{undef $as_settings_json}
+{* Exponential UI's autosave (with exp::collapse for its preview): the older admin designs load every exp:: module on
+   every page (design.ini ClassicBackendJavaScriptList), admin4 only what a template requests; the head prints the
+   request before this deferred file runs. Without jQuery. Without the expui extension there is no autosave. *}
+{if ezini( 'ExtensionSettings', 'ActiveExtensions' )|contains( 'expui' )}
+{ezscript_require( array( 'exp::core::shared', 'exp::collapse', 'exp::autosave' ) )}
+{/if}
+<script src="{'javascript/ezautosave/autosave_admin.js'|ezdesign( 'no' )}" defer></script>

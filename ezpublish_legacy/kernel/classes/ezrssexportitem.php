@@ -2,6 +2,7 @@
 /**
  * File containing the eZRSSExportItem class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -17,6 +18,16 @@
 
 class eZRSSExportItem extends eZPersistentObject
 {
+    /**
+     * Title mapping that exports the object's own name instead of one class attribute.
+     *
+     * A class whose name pattern joins several attributes (for example "<name> <version>") has no
+     * single attribute that holds the whole name, so a feed mapped to one of them shows the same
+     * title for every entry. The value can never be a class attribute identifier, which allows only
+     * lowercase letters, digits and underscores.
+     */
+    const TITLE_OBJECT_NAME = '-object-name-';
+
     public $SourceNodeID;
     static function definition()
     {
@@ -189,6 +200,8 @@ class eZRSSExportItem extends eZPersistentObject
 
     static function getAttributeMappings( $rssSources )
     {
+        // an empty list when no source node is left (they were all removed): never undefined
+        $attributeMappings = array();
         if( is_array( $rssSources ) && count( $rssSources ) )
         {
             foreach( $rssSources as $rssSource )
@@ -259,6 +272,25 @@ class eZRSSExportItem extends eZPersistentObject
         return $nodeList;
     }
 
+
+    /**
+     * The title text of one feed entry when its title mapping is the object name, or null when the
+     * mapping names a class attribute.
+     *
+     * Leading and trailing white space is removed: a name pattern with an empty last part (such as
+     * "<name> <version> <subversion>" without a subversion) leaves a trailing space in the name.
+     *
+     * @param string $titleMapping the export item's title mapping
+     * @param string $objectName the name of the object in the language being exported
+     * @return string|null
+     */
+    static function objectNameTitle( $titleMapping, $objectName )
+    {
+        if ( $titleMapping !== self::TITLE_OBJECT_NAME )
+            return null;
+
+        return trim( (string) $objectName );
+    }
 }
 
 ?>

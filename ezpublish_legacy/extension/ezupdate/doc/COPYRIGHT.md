@@ -1,4 +1,4 @@
-﻿Copyright © 1999 - 2024 7x. All rights reserved.
+﻿Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 
     This file is part of eZ Update.
 
@@ -13,4 +13,4 @@
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with eZ Update in doc/LICENSE.  If not, see <http://www.gnu.org/licenses/>.
+    along with eZ Update in doc/LICENSE.md.  If not, see <http://www.gnu.org/licenses/>.

@@ -2,6 +2,7 @@
 /**
  * File containing the eZFSFileHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -60,12 +61,7 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
             }
 
             $oldPid = $mutex->meta( 'pid' );
-            if ( is_numeric( $oldPid ) &&
-                 $oldPid != 0 &&
-                 function_exists( 'posix_kill' ) )
-            {
-                posix_kill( $oldPid, 9 );
-            }
+            $mutex->killHolder();
             if ( !$mutex->steal() )
             {
                 eZDebug::writeWarning( "Failed to steal lock for file " . $this->filePath . " from PID $oldPid" );
@@ -117,7 +113,18 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
                 eZDebugSetting::writeDebug( 'kernel-clustering', ' clearstatcache called on ' . $this->filePath, __METHOD__ );
             }
 
-            $this->metaData = file_exists( $this->filePath ) ? stat( $this->filePath ) : false;
+            // Only size and mtime are ever read from the metadata (here and
+            // through stat(), as the DFS handler returns). filesize() and
+            // filemtime() give exactly those, and under Exponential Velocity
+            // they are answered without a full stat through the file wrapper,
+            // which costs the worker a resource per call; a page stats every
+            // image variation it shows. There is no file_exists() first: another
+            // process may purge the file in between, and a missing file gives false.
+            $size = @filesize( $this->filePath );
+            $mtime = $size === false ? false : @filemtime( $this->filePath );
+            $this->metaData = ( $size === false || $mtime === false )
+                ? false
+                : array( 'size' => $size, 'mtime' => $mtime );
             eZDebug::accumulatorStop( 'dbfile' );
         }
     }
@@ -186,7 +193,7 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
         eZFile::create( basename( $filePath ), dirname( $filePath ), $contents, true );
 
         $perm = eZINI::instance()->variable( 'FileSettings', 'StorageFilePermissions' );
-        chmod( $filePath, octdec( $perm ) );
+        chmod( $filePath, eZFile::fileMode( octdec( $perm ) ) );
 
         eZDebug::accumulatorStop( 'dbfile' );
     }
@@ -211,7 +218,7 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
 
         eZFile::create( basename( $filePath ), dirname( $filePath ), $contents, true );
         $perm = eZINI::instance()->variable( 'FileSettings', 'StorageFilePermissions' );
-        chmod( $filePath, octdec( $perm ) );
+        chmod( $filePath, eZFile::fileMode( octdec( $perm ) ) );
 
         eZDebug::accumulatorStop( 'dbfile' );
     }
@@ -403,7 +410,18 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
                     $args[] = $extraData;
                 }
 
-                $fileData = call_user_func_array( $generateCallback, $args );
+                try
+                {
+                    $fileData = call_user_func_array( $generateCallback, $args );
+                }
+                catch ( \Throwable $e )
+                {
+                    // a callback that throws (no database, a broken cache source) must not leave the lock taken above
+                    // behind: the lock belongs to this process, is inherited by every process it starts, and the next
+                    // process wanting the file waits for the lock lifetime and then kills the holder
+                    $this->_freeExclusiveLock( 'storeCache' );
+                    throw $e;
+                }
                 return $this->storeCache( $fileData, $storeCache );
             }
 
@@ -505,7 +523,13 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
         if ( $binaryData === null &&
              $fileContent === null )
         {
-            eZDebug::writeError( "Write callback need to set the 'content' or 'binarydata' entry" );
+            // A callback that returns null has nothing to store (eZUser::generateUserCacheForFile() for a user
+            // removed meanwhile): that is its documented answer, not a faulty callback.
+            if ( $fileData !== null )
+                eZDebug::writeError( "Write callback need to set the 'content' or 'binarydata' entry for '{$this->filePath}'", __METHOD__ );
+            // the lock taken before the callback ran must not outlive it: a leaked lock makes every later
+            // process that wants this file wait for the lifetime of the lock and then kill the process holding it
+            $this->_freeExclusiveLock( 'storeCache' );
             return null;
         }
 
@@ -762,15 +786,27 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
         eZDebugSetting::writeDebug( 'kernel-clustering', "fs::deleteLocal( '$path' )", __METHOD__ );
     }
 
-    /*!
-     Purge local and remote file data for current file.
+    /**
+     * Purges local and remote file data for current file.
+     *
+     * A missing or empty path is nothing to purge and succeeds quietly. The pause $microsleep is made once per
+     * batch of $max files removed.
+     *
+     * @param callable|false $printCallback Called with each file name that is visited and 1.
+     * @param int|false $microsleep Microseconds to pause between batches, false for no pause.
+     * @param int|false $max Files per batch, false for 100.
+     * @param int|false $expiry Only files modified before this timestamp are removed, false for all.
+     * @return bool false when a file that should have been removed is still there
      */
     function purge( $printCallback = false, $microsleep = false, $max = false, $expiry = false )
     {
         $file = $this->filePath;
+        if ( !file_exists( $file ) && !is_link( $file ) )
+            return true;
         if ( $max === false )
             $max = 100;
         $count = 0;
+        $failed = 0;
         $list = array();
         if ( is_file( $file ) )
         {
@@ -784,13 +820,14 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
                 $list = $globResult;
             }
         }
-        do
+        while ( $list )
         {
             if ( ( $count % $max ) == 0 && $microsleep )
                 usleep( $microsleep ); // Sleep a bit to make the filesystem happier
 
-            $count = 0;
             $file = array_shift( $list );
+            if ( !is_string( $file ) )
+                continue;
 
             if ( is_file( $file ) )
             {
@@ -798,7 +835,11 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
                 if ( $expiry === false ||
                      $mtime < $expiry ) // remove it if it is too old
                 {
-                    @unlink( $file );
+                    if ( !@unlink( $file ) && file_exists( $file ) )
+                    {
+                        eZDebug::writeError( "Could not purge $file", __METHOD__ );
+                        ++$failed;
+                    }
 
                     eZClusterFileHandler::cleanupEmptyDirectories( $file );
                 }
@@ -816,7 +857,8 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
             if ( $printCallback )
                 call_user_func_array( $printCallback,
                                       array( $file, 1 ) );
-        } while ( count( $list ) > 0 );
+        }
+        return $failed === 0;
     }
 
     /**

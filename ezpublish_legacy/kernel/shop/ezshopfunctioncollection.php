@@ -2,6 +2,7 @@
 /**
  * File containing the eZShopFunctionCollection class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -14,6 +15,8 @@
 
 */
 
+
+if ( !class_exists( 'eZShopFunctionCollection', false ) ) {
 class eZShopFunctionCollection
 {
     function fetchBasket( )
@@ -294,6 +297,22 @@ class eZShopFunctionCollection
     {
         return array( 'result' => eZProductCategory::fetchList() );
     }
+
+    /**
+     * The basket page's view name, from shop.ini [BasketSettings] BasketViewName.
+     *
+     * Templates outside the basket view build their basket links from it:
+     * fetch( 'shop', 'basket_view_name' ) gives basket, cart or whatever the
+     * setting names, validated by eZBasket::viewName().
+     *
+     * @return array
+     */
+    function fetchBasketViewName()
+    {
+        return array( 'result' => eZBasket::viewName() );
+    }
 }
+}
+
 
 ?>

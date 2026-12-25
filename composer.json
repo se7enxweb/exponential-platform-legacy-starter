@@ -6,19 +6,27 @@
     "require": {
         "php": ">=8.3",
         "ext-ctype": "*",
-        "ext-iconv": "*",
-        "ext-gd": "*",
         "ext-curl": "*",
-        "ext-json": "*",
-        "ext-xsl": "*",
-        "ext-xml": "*",
+        "ext-gd": "*",
+        "ext-iconv": "*",
         "ext-intl": "*",
+        "ext-json": "*",
         "ext-mbstring": "*",
-        "nyholm/psr7": "^1.0",
-        "se7enxweb/exponential-platform-dxp": "dev-5.x-LB",
-        "se7enxweb/legacy-bridge": "^5.0.0.0",
+        "ext-xml": "*",
+        "ext-xsl": "*",
         "netgen/layouts-ibexa": "^2.0",
         "netgen/layouts-standard": "^2.0",
+        "nyholm/psr7": "^1.0",
+        "se7enxweb/exponential-platform-dxp": "~1.4.0.0",
+        "se7enxweb/ibexa-fieldtype-enhanced-link": "^2.0.0.1",
+        "se7enxweb/ibexa-search-extra": "^4.0.1.1",
+        "se7enxweb/ibexa-site-api": "^7.0.4.1",
+        "se7enxweb/information-collection-bundle": "^4.0.0.1",
+        "se7enxweb/legacy-bridge": "^5.0.15",
+        "se7enxweb/richtext-datatype-bundle": "^5.0.1",
+        "se7enxweb/site-bundle": "^5.1.2",
+        "se7enxweb/site-legacy-bundle": "^5.0.7",
+        "se7enxweb/tagsbundle": "~6.0.3",
         "symfony/flex": "^2",
         "symfony/runtime": "^7.3"
     },
@@ -79,11 +87,8 @@
             "@project-scripts"
         ]
     },
-    "conflict": {
-        "symfony/symfony": "*"
-    },
     "minimum-stability": "dev",
-    "prefer-stable": false,
+    "prefer-stable": true,
     "extra": {
         "symfony": {
             "allow-contrib": true,

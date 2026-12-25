@@ -27,6 +27,9 @@
                                 <input class="defaultbutton" type="submit" name="PublishButton"
                                     value="{'Send for publishing'|i18n( 'design/admin/content/edit' )}"
                                     title="{'Publish the contents of the draft that is being edited. The draft will become the published version of the object.'|i18n( 'design/admin/content/edit' )}" />
+                                {if and( ezini( 'NotificationSettings', 'PublishWithoutNotification', 'notification.ini' )|eq( 'enabled' ), fetch( 'user', 'has_access_to', hash( 'module', 'content', 'function', 'publish_without_notification' ) ) )}
+                                <input class="button" type="submit" name="PublishNotNotifyButton" value="{'Publish without notification'|i18n( 'design/admin/content/edit' )}" title="{'Publish without notifying the subscribers of its location: no notification mail is sent for this version.'|i18n( 'design/admin/content/edit' )}" />
+                                {/if}
                                 <input class="button" type="submit" name="StoreButton"
                                     value="{'Store draft'|i18n( 'design/admin/content/edit' )}"
                                     title="{'Store the contents of the draft that is being edited and continue editing. Use this button to periodically save your work while editing.'|i18n( 'design/admin/content/edit' )}" />
@@ -35,7 +38,7 @@
                                     title="{'Store the draft that is being edited and exit from edit mode. Use when you need to exit your work and return later to continue.'|i18n( 'design/admin/content/edit' )}" />
                                 <input class="button" type="submit" name="DiscardButton"
                                     value="{'Discard draft'|i18n( 'design/admin/content/edit' )}"
-                                    onclick="return confirmDiscard( '{'Are you sure you want to discard the draft?'|i18n( 'design/admin/content/edit' )|wash(javascript)}' );"
+                                    data-a4-discard-confirm="{'Are you sure you want to discard the draft?'|i18n( 'design/admin/content/edit' )|wash}"
                                     title="{'Discard the draft that is being edited. This will also remove the translations that belong to the draft (if any).'|i18n( 'design/admin/content/edit' ) }" />
                             </div>
                             <div class="button-right"></div>
@@ -90,8 +93,8 @@
                                         {let from_language_object=$object.languages[$from_language]}
 
                                         {'Translating content from %from_lang to %to_lang'|i18n( 'design/admin/content/edit',, hash(
-                                                        '%from_lang', concat( $from_language_object.name, '&nbsp;<img src="', $from_language_object.locale|flag_icon, '" width="18" height="12" style="vertical-align: middle;" alt="', $from_language_object.locale, '" />' ),
-                                                        '%to_lang', concat( $translation_list[$language_index].locale.intl_language_name, '&nbsp;<img src="', $translation_list[$language_index].language_code|flag_icon, '" width="18" height="12" style="vertical-align: middle;" alt="', $translation_list[$language_index].language_code, '" />' ) ) )}
+                                                        '%from_lang', concat( $from_language_object.name, '&nbsp;<img src="', $from_language_object.locale|flag_icon, '" width="18" height="12" class="a4-flag" alt="', $from_language_object.locale, '" />' ),
+                                                        '%to_lang', concat( $translation_list[$language_index].locale.intl_language_name, '&nbsp;<img src="', $translation_list[$language_index].language_code|flag_icon, '" width="18" height="12" class="a4-flag" alt="', $translation_list[$language_index].language_code, '" />' ) ) )}
 
                                         {/let}
 
@@ -99,7 +102,7 @@
 
                                         {$translation_list[$language_index].locale.intl_language_name}&nbsp;<img
                                             src="{$translation_list[$language_index].language_code|flag_icon}" width="18"
-                                            height="12" style="vertical-align: middle;"
+                                            height="12" class="a4-flag"
                                             alt="{$translation_list[$language_index].language_code}" />
 
                                     {/if}
@@ -137,6 +140,9 @@
                                 <input class="defaultbutton" type="submit" name="PublishButton"
                                     value="{'Send for publishing'|i18n( 'design/admin/content/edit' )}"
                                     title="{'Publish the contents of the draft that is being edited. The draft will become the published version of the object.'|i18n( 'design/admin/content/edit' )}" />
+                                {if and( ezini( 'NotificationSettings', 'PublishWithoutNotification', 'notification.ini' )|eq( 'enabled' ), fetch( 'user', 'has_access_to', hash( 'module', 'content', 'function', 'publish_without_notification' ) ) )}
+                                <input class="button" type="submit" name="PublishNotNotifyButton" value="{'Publish without notification'|i18n( 'design/admin/content/edit' )}" title="{'Publish without notifying the subscribers of its location: no notification mail is sent for this version.'|i18n( 'design/admin/content/edit' )}" />
+                                {/if}
                                 <input class="button" type="submit" name="StoreButton"
                                     value="{'Store draft'|i18n( 'design/admin/content/edit' )}"
                                     title="{'Store the contents of the draft that is being edited and continue editing. Use this button to periodically save your work while editing.'|i18n( 'design/admin/content/edit' )}" />
@@ -145,7 +151,7 @@
                                     title="{'Store the draft that is being edited and exit from edit mode. Use when you need to exit your work and return later to continue.'|i18n( 'design/admin/content/edit' )}" />
                                 <input class="button" type="submit" name="DiscardButton"
                                     value="{'Discard draft'|i18n( 'design/admin/content/edit' )}"
-                                    onclick="return confirmDiscard( '{'Are you sure you want to discard the draft?'|i18n( 'design/admin/content/edit' )|wash(javascript)}' );"
+                                    data-a4-discard-confirm="{'Are you sure you want to discard the draft?'|i18n( 'design/admin/content/edit' )|wash}"
                                     title="{'Discard the draft that is being edited. This will also remove the translations that belong to the draft (if any).'|i18n( 'design/admin/content/edit' ) }" />
                                 <input type="hidden" name="DiscardConfirm" value="1" />
                             </div>
@@ -196,14 +202,15 @@
         }
     </script>
 {/literal}
-{*
+{* The object information menu does not collapse in admin3 (switched off on purpose). To switch it on, remove this
+   comment around the script: it uses Exponential UI's exp::collapse, as the admin design's edit page does.
     <script type="text/javascript">
 {literal}
 
-    YUI(YUI3_config).use('ezcollapsiblemenu', 'event', 'io-ez', function (Y) {
-
-        Y.on('domready', function () {
-            var leftmenu = new Y.eZ.CollapsibleMenu({
+    if ( window.Exp && window.Exp.collapse ) {
+        Exp.ready(function ($) {
+            var leftmenu = $('#leftmenu')[0], design = $('#leftmenu-design');
+            Exp.collapse({
                 link: '#objectinfo-showhide',
                 content: false,
 {/literal}
@@ -212,33 +219,28 @@ collapsed: "{$edit_menu_collapsed}",
                 elements:[{
                     selector: '#leftmenu',
                     duration: 0.4,
-fullStyle: {marginLeft: '0'},
-collapsedStyle: {marginLeft: '-16.5em'}
+                    fullStyle: {marginLeft: '0'},
+                    collapsedStyle: {marginLeft: '-16.5em'}
                 },{
                     selector: '#objectinfo-showhide',
                     duration: 0.4,
-fullStyle: {backgroundPositionX: '-20px', backgroundPositionY: '-461px', backgroundRepeat: 'no-repeat', top: '105px', marginTop: 'unset', right: '10px'},
-collapsedStyle: {backgroundPositionX: '-20px', backgroundPositionY: '-461px', backgroundRepeat: 'no-repeat', top: '105px', marginTop: 'unset', right: '10px'}
+                    fullStyle: {backgroundPositionX: '-20px', backgroundPositionY: '-461px', backgroundRepeat: 'no-repeat', top: '105px', marginTop: 'unset', right: '10px'},
+                    collapsedStyle: {backgroundPositionX: '-20px', backgroundPositionY: '-461px', backgroundRepeat: 'no-repeat', top: '105px', marginTop: 'unset', right: '10px'}
                 },{
                     selector: '#left-panels-separator',
                     duration: 0.4,
-fullStyle: {left: (Y.one('#leftmenu').get('clientWidth') - parseInt(Y.one('#leftmenu-design').getStyle('marginRight'))) + 'px'},
-collapsedStyle: {left: 0}
+                    fullStyle: {left: ((leftmenu ? leftmenu.clientWidth : 0) - (parseInt(design.css('marginRight'), 10) || 0)) + 'px'},
+                    collapsedStyle: {left: 0}
                 },{
                     selector: '#maincontent',
                     duration: 0.4,
-                    // workaround to http://yuilibrary.com/projects/yui3/ticket/2531641
-                    // for IE, margin has to be set in px
-fullStyle: {marginLeft: '-30px'},
+                    fullStyle: {marginLeft: '-30px'},
                     collapsedStyle: {}
                 }],
-                callback: function () {
-                    Y.io.ez.setPreference('admin_edit_menu_collapsed', this.conf.collapsed);
-                }
+                pref: { name: 'admin_edit_menu_collapsed', values: [0, 1] }
             });
         });
-
-    });
+    }
 
 {/literal}
     </script>

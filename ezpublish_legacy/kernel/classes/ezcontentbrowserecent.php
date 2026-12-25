@@ -2,6 +2,7 @@
 /**
  * File containing the eZContentBrowseRecent class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -148,27 +149,37 @@ class eZContentBrowseRecent extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-        if ( $recentCount > $maximumCount )
+        try
         {
-            $recentCountList = eZPersistentObject::fetchObjectList( eZContentBrowseRecent::definition(),
-                                                                    null,
-                                                                    array( 'user_id' => $userID ),
-                                                                    array( 'created' => 'asc' ),
-                                                                    array( 'length' => ( $recentCount - $maximumCount ), 'offset' => 0 ),
-                                                                    true );
-            foreach($recentCountList as $countList)
+            if ( $recentCount > $maximumCount )
             {
-                 $eldest = $countList;
-                 $eldest->remove();
+                $recentCountList = eZPersistentObject::fetchObjectList( eZContentBrowseRecent::definition(),
+                                                                        null,
+                                                                        array( 'user_id' => $userID ),
+                                                                        array( 'created' => 'asc' ),
+                                                                        array( 'length' => ( $recentCount - $maximumCount ), 'offset' => 0 ),
+                                                                        true );
+                foreach($recentCountList as $countList)
+                {
+                     $eldest = $countList;
+                     $eldest->remove();
+                }
+
             }
 
+            $recent = new eZContentBrowseRecent( array( 'user_id' => $userID,
+                                                        'node_id' => $nodeID,
+                                                        'name' => $nodeName,
+                                                        'created' => time() ) );
+            $recent->store();
         }
-
-        $recent = new eZContentBrowseRecent( array( 'user_id' => $userID,
-                                                    'node_id' => $nodeID,
-                                                    'name' => $nodeName,
-                                                    'created' => time() ) );
-        $recent->store();
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
         return $recent;
     }
@@ -216,6 +227,21 @@ class eZContentBrowseRecent extends eZPersistentObject
         $oldNodeID =(int) $oldNodeID;
         $newNodeID =(int) $newNodeID;
         $db->query( "UPDATE ezcontentbrowserecent SET node_id=$newNodeID WHERE node_id=$oldNodeID" );
+    }
+
+    /*!
+     \static
+     Removes every recent entry of the user \a $userID. eZUser::removeUser() calls it, so a removed account leaves
+     no browse history behind.
+     \note Transaction unsafe. If you call several transaction unsafe methods you must enclose
+     the calls within a db transaction; thus within db->begin and db->commit.
+    */
+    static function removeByUserID( $userID )
+    {
+        $userID = (int)$userID;
+        if ( $userID <= 0 )
+            return;
+        eZPersistentObject::removeObject( eZContentBrowseRecent::definition(), array( 'user_id' => $userID ) );
     }
 
     /*!

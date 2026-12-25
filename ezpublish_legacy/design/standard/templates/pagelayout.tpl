@@ -21,9 +21,11 @@
 
 {include uri='design:page_head_displaystyles.tpl'}
 
+{include uri='design:page_head_speculation_rules.tpl'}
+
 </head>
 
-<body style="background: url(/design/standard/images/grid-background.gif);">
+<body style="background: url({"images/grid-background.gif"|ezdesign});">
 
 {* Top box START *}
 
@@ -80,5 +82,6 @@
 
 <!--DEBUG_REPORT-->
 
+{include uri='design:pagelayout/hooks/body_end.tpl'}
 </body>
 </html>

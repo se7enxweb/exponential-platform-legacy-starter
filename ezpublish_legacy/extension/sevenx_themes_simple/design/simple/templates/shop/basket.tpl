@@ -27,7 +27,7 @@
 
 <div class="shop-basket">
 
-<form method="post" action={"/shop/cart/"|ezurl}>
+<form method="post" action={concat( '/shop/', cond( is_set( $basket_view_name ), $basket_view_name, cond( ezini_hasvariable( 'BasketSettings', 'BasketViewName', 'shop.ini' ), ezini( 'BasketSettings', 'BasketViewName', 'shop.ini' ), 'basket' ) ), '/' )|ezurl}>
 
 <div class="attribute-header">
     <h1 class="long">{"Cart"|i18n("design/ezwebin/shop/basket")}</h1>
@@ -37,7 +37,7 @@
     <h2>{"The following items were removed from your basket because the products were changed."|i18n("design/ezwebin/shop/basket",,)}</h2>
     <ul>
     {section name=RemovedItem loop=$removed_items}
-        <li> <a href={concat("/content/view/full/",$RemovedItem:item.contentobject.main_node_id,"/")|ezurl}>{$RemovedItem:item.contentobject.name|wash}</a></li>
+        <li> {if $RemovedItem:item.contentobject.main_node}<a href={$RemovedItem:item.contentobject.main_node.url_alias|ezurl}>{$RemovedItem:item.contentobject.name|wash}</a>{else}{$RemovedItem:item.contentobject.name|wash}{/if}</li>
     {/section}
     </ul>
 </div>
@@ -109,7 +109,7 @@
 <tr class="bglight">
     <td colspan="4"><input type="hidden" name="ProductItemIDList[]" value="{$Basket:ProductItem:item.id}" />
     {*{$Basket:ProductItem:item.id}-*}
-    <a href={concat("/content/view/full/",$Basket:ProductItem:item.node_id,"/")|ezurl}>{$Basket:ProductItem:item.object_name}</a></td>
+    {if $Basket:ProductItem:item.item_object.contentobject.main_node}<a href={$Basket:ProductItem:item.item_object.contentobject.main_node.url_alias|ezurl}>{$Basket:ProductItem:item.object_name}</a>{else}{$Basket:ProductItem:item.object_name}{/if}</td>
 </tr>
 <tr class="bgdark">
     <td>
@@ -237,10 +237,10 @@
 
 <div class="feedback">
 <h3>{"You have no products in your cart."|i18n("design/ezwebin/shop/basket")}</h3>
-<h4><a href="/store" title="Shop now!">{"Add a product from our"|i18n("design/ezwebin/shop/basket")} store's selection of products</a></h4>
-<a href="/store" title="Shop now!"><img
+<h4><a href="/store" title="{'Shop now!'|i18n( 'design/ezwebin/shop/basket' )}">{'Add a product from our store\'s selection of products'|i18n( 'design/ezwebin/shop/basket' )}</a></h4>
+<a href="/store" title="{'Shop now!'|i18n( 'design/ezwebin/shop/basket' )}"><img
  src="{"favicon/favicon-banner.png"|ezimage(no)}"
- alt="Shop now!" class="sheep-icon" width=200 height=150></a>
+ alt="{'Shop now!'|i18n( 'design/ezwebin/shop/basket' )}" class="sheep-icon" width=200 height=150></a>
 </div>
 
 {/section}

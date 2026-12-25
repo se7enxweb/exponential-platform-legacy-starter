@@ -2,6 +2,7 @@
 /**
  * File containing the eZNodeviewfunctions class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -40,6 +41,7 @@ class eZNodeviewfunctions
     static function generateCallback( $file, $args )
     {
         extract( $args );
+        $before = eZExpiryHandler::currentValues( array( 'content-view-cache', 'content-view-cache-sequence' ) );
 
         $res = eZNodeViewFunctions::generateNodeViewData( $tpl, $node, $object, $languageCode, $viewMode, $offset,
                                                           $viewParameters, $collectionAttributes, $validation );
@@ -49,6 +51,9 @@ class eZNodeviewfunctions
         $store = $res['cache_ttl'] != 0;
         // or if explicitly turned off
         if ( !$viewCacheEnabled )
+            $store = false;
+        // A render that overlapped a clear of the view cache may hold data read before it: it is only returned
+        if ( $store && eZExpiryHandler::changedSince( $before ) )
             $store = false;
         $retval = array( 'content' => $res,
                          'scope'   => 'viewcache',
@@ -60,34 +65,22 @@ class eZNodeviewfunctions
     }
 
     /**
-     * Generate result data for a node view
+     * The design keys of a node view (the Match[] keys of override.ini): what generateNodeViewData() gives the
+     * templates of content/view, and what the operation view.resolve matches the overrides with.
      *
-     * @param eZTemplate $tpl
      * @param eZContentObjectTreeNode $node
      * @param eZContentObject $object
-     * @param bool|string $languageCode
      * @param string $viewMode
      * @param int $offset
-     * @param array $viewParameters
-     * @param bool|array $collectionAttributes
-     * @param bool $validation
-     * @return array Result array for view
+     * @param eZSection|null|false $section the object's section; false: fetched here
+     * @return array a list of array( key, value ), for eZTemplateDesignResource::setKeys()
      */
-    static function generateNodeViewData( eZTemplate $tpl, eZContentObjectTreeNode $node, eZContentObject $object, $languageCode, $viewMode, $offset,
-                                          array $viewParameters = array( 'offset' => 0, 'year' => false, 'month' => false, 'day' => false ),
-                                          $collectionAttributes = false, $validation = false )
+    static function nodeViewKeys( eZContentObjectTreeNode $node, eZContentObject $object, $viewMode, $offset, $section = false )
     {
-        $section = eZSection::fetch( $object->attribute( 'section_id' ) );
-        if ( $section )
-        {
-            $navigationPartIdentifier = $section->attribute( 'navigation_part_identifier' );
-            $sectionIdentifier = $section->attribute( 'identifier' );
-        }
-        else
-        {
-            $navigationPartIdentifier = null;
-            $sectionIdentifier = null;
-        }
+        if ( $section === false )
+            $section = eZSection::fetch( $object->attribute( 'section_id' ) );
+        $navigationPartIdentifier = $section ? $section->attribute( 'navigation_part_identifier' ) : null;
+        $sectionIdentifier = $section ? $section->attribute( 'identifier' ) : null;
 
         $keyArray = array( array( 'object', $object->attribute( 'id' ) ),
                            array( 'node', $node->attribute( 'node_id' ) ),
@@ -107,10 +100,6 @@ class eZNodeviewfunctions
                            array( 'section', $object->attribute( 'section_id' ) ),
                            array( 'section_identifier', $sectionIdentifier ) );
 
-        $parentClassID = false;
-        $parentClassIdentifier = false;
-        $parentNodeRemoteID = false;
-        $parentObjectRemoteID = false;
         $parentNode = $node->attribute( 'parent' );
         if ( is_object( $parentNode ) )
         {
@@ -135,8 +124,58 @@ class eZNodeviewfunctions
             }
         }
 
+        return $keyArray;
+    }
+
+    /**
+     * Generate result data for a node view
+     *
+     * @param eZTemplate $tpl
+     * @param eZContentObjectTreeNode $node
+     * @param eZContentObject $object
+     * @param bool|string $languageCode
+     * @param string $viewMode
+     * @param int $offset
+     * @param array $viewParameters
+     * @param bool|array $collectionAttributes
+     * @param bool $validation
+     * @return array Result array for view
+     */
+    static function generateNodeViewData( eZTemplate $tpl, eZContentObjectTreeNode $node, eZContentObject $object, $languageCode, $viewMode, $offset,
+                                          array $viewParameters = array( 'offset' => 0, 'year' => false, 'month' => false, 'day' => false ),
+                                          $collectionAttributes = false, $validation = false )
+    {
+        // The layout key is always there for the node's templates: the layout of layout/set when one is
+        // used, '' otherwise, so an override can tell a layout view from the normal one (Match[layout]).
+        // Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 856a95e240), Copyright (C) Mugo Web, GPL v2
         $res = eZTemplateDesignResource::instance();
+        $res->setKeyValue( 'layout', '', false );
+
+        $section = eZSection::fetch( $object->attribute( 'section_id' ) );
+        if ( $section )
+        {
+            $navigationPartIdentifier = $section->attribute( 'navigation_part_identifier' );
+            $sectionIdentifier = $section->attribute( 'identifier' );
+        }
+        else
+        {
+            $navigationPartIdentifier = null;
+            $sectionIdentifier = null;
+        }
+
+        $keyArray = self::nodeViewKeys( $node, $object, $viewMode, $offset, $section ? $section : null );
         $res->setKeys( $keyArray );
+        $parentKeys = array( 'parent_class' => false, 'parent_class_identifier' => false,
+                             'parent_node_remote_id' => false, 'parent_object_remote_id' => false );
+        foreach ( $keyArray as $key )
+        {
+            if ( array_key_exists( $key[0], $parentKeys ) )
+                $parentKeys[$key[0]] = $key[1];
+        }
+        $parentClassID = $parentKeys['parent_class'];
+        $parentClassIdentifier = $parentKeys['parent_class_identifier'];
+        $parentNodeRemoteID = $parentKeys['parent_node_remote_id'];
+        $parentObjectRemoteID = $parentKeys['parent_object_remote_id'];
 
         if ( $languageCode )
         {
@@ -190,7 +229,16 @@ class eZNodeviewfunctions
         $event->notify( 'content/pre_rendering', array( $node, $tpl, $viewMode ) );
 
         $Result = array();
-        $Result['content']         = $tpl->fetch( 'design:node/view/' . $viewMode . '.tpl' );
+        // What {cache_until()} calls of the view's templates ask for is kept with the view (expCacheUntil)
+        $cacheUntilScope = class_exists( 'expCacheUntil' ) ? expCacheUntil::beginScope() : null;
+        try
+        {
+            $Result['content']     = $tpl->fetch( 'design:node/view/' . $viewMode . '.tpl' );
+        }
+        finally
+        {
+            $cacheUntil = $cacheUntilScope !== null ? expCacheUntil::endScope( $cacheUntilScope ) : null;
+        }
         $Result['view_parameters'] = $viewParameters;
         $Result['path']            = $path;
         $Result['title_path']      = $titlePath;
@@ -220,7 +268,8 @@ class eZNodeviewfunctions
         if ( !$node->isMain() )
         {
             $mainNode = $object->mainNode();
-            if ( $mainNode->canRead() )
+            // an object whose main location is gone (a removed or not yet published main node) has no main node
+            if ( $mainNode instanceof eZContentObjectTreeNode && $mainNode->canRead() )
             {
                 $contentInfoArray['main_node_url_alias'] = $mainNode->attribute( 'url_alias' );
             }
@@ -260,6 +309,24 @@ class eZNodeviewfunctions
 
         $Result['cache_ttl'] = $cacheTTL;
 
+        // The expiry of the view, absolute: the earliest {cache_until()} of its templates and cache_ttl as
+        // time() + cache_ttl. Kept in the cache file, so a replay hands the caches after it the time that is left
+        // (contentViewRetrieve()), not the lifetime the view had when it was generated
+        if ( $cacheUntilScope !== null )
+        {
+            $cacheExpires = self::viewExpiry( $cacheUntil, $cacheTTL, expCacheUntil::now() );
+            if ( $cacheExpires !== null )
+            {
+                $Result['cache_expires'] = $cacheExpires['expires'];
+                if ( $cacheExpires['source'] !== '' )
+                    $Result['cache_expires_source'] = $cacheExpires['source'];
+                // and the page: cache_ttl reaches the request here, a cache_until() call reached it when it ran
+                expCacheUntil::limit( $cacheExpires['expires'], $cacheExpires['source'] );
+                if ( $cacheExpires['expires'] <= expCacheUntil::now() )
+                    $cacheTTL = $Result['cache_ttl'] = 0;
+            }
+        }
+
         // if cache_ttl is set to 0 from the template, we need to add a no-cache advice
         // to the node's data. That way, the retrieve callback on the next calls
         // will be able to determine earlier that no cache generation should be started
@@ -277,6 +344,176 @@ class eZNodeviewfunctions
         return $Result;
     }
 
+    /**
+     * The absolute expiry of a generated view: the earlier of what its templates asked for with {cache_until()}
+     * and cache_ttl ({set-block scope=root variable=cache_ttl}) taken as $now + cache_ttl; 0 for cache_ttl=0.
+     *
+     * @param array|null $cacheUntil what expCacheUntil::endScope() returned for the view
+     * @param int $cacheTTL -1 when not set
+     * @param int $now
+     * @return array|null array( 'expires' => int, 'source' => string ), null when the view has no expiry
+     */
+    static function viewExpiry( $cacheUntil, $cacheTTL, $now )
+    {
+        $expires = null;
+        $source = '';
+        if ( is_array( $cacheUntil ) && $cacheUntil['expires'] !== null )
+        {
+            $expires = (int)$cacheUntil['expires'];
+            $source = (string)$cacheUntil['source'];
+        }
+        if ( is_numeric( $cacheTTL ) && (int)$cacheTTL >= 0 )
+        {
+            $ttlExpires = (int)$cacheTTL === 0 ? 0 : (int)$now + (int)$cacheTTL;
+            if ( $expires === null || $ttlExpires < $expires )
+            {
+                $expires = $ttlExpires;
+                $source = 'cache_ttl=' . (int)$cacheTTL;
+            }
+        }
+        return $expires === null ? null : array( 'expires' => $expires, 'source' => $source );
+    }
+
+    /**
+     * When a view cache entry expires: its cache_expires, or for an entry written before 6.0.15 its file time plus
+     * cache_ttl; null when it has no expiry of its own.
+     *
+     * @param array $result the cached $Result
+     * @param int $mtime the time the cache file was written
+     * @return int|null
+     */
+    static function cachedViewExpiry( array $result, $mtime )
+    {
+        if ( isset( $result['cache_expires'] ) && is_numeric( $result['cache_expires'] ) )
+            return (int)$result['cache_expires'];
+        $cacheTTL = isset( $result['cache_ttl'] ) ? $result['cache_ttl'] : -1;
+        if ( is_numeric( $cacheTTL ) && (int)$cacheTTL > 0 )
+            return (int)$mtime + (int)$cacheTTL;
+        return null;
+    }
+
+    /**
+     * How long a generated view is kept in the view cache shared in Valkey (sevenx_valkey_cache), in seconds;
+     * false when it is not stored at all.
+     *
+     * Not stored: a render that may not be kept ('store' false: the cache said no_cache, or the view cache was
+     * cleared during the render), a view whose template set cache_ttl=0 (no_cache), and a view whose expiry
+     * ({cache_until()}, cache_expires) has already come. A positive cache_ttl is the lifetime, otherwise
+     * $default; an earlier cache_expires shortens it.
+     *
+     * @param array $data what contentViewGenerate() returned ('content' => the view's $Result, 'store')
+     * @param int $now
+     * @param int $default the lifetime of a view without cache_ttl
+     * @return int|false
+     */
+    static function sharedViewCacheLifetime( $data, $now, $default = 3600 )
+    {
+        if ( !is_array( $data ) || empty( $data['store'] ) || !isset( $data['content'] ) || !is_array( $data['content'] ) )
+            return false;
+        $result = $data['content'];
+        if ( !empty( $result['no_cache'] ) )
+            return false;
+        $cacheTTL = isset( $result['cache_ttl'] ) && is_numeric( $result['cache_ttl'] ) ? (int)$result['cache_ttl'] : -1;
+        if ( isset( $result['cache_ttl'] ) && $cacheTTL === 0 )
+            return false;
+        $lifetime = $cacheTTL > 0 ? $cacheTTL : (int)$default;
+        if ( isset( $result['cache_expires'] ) && is_numeric( $result['cache_expires'] ) )
+        {
+            $left = (int)$result['cache_expires'] - (int)$now;
+            if ( $left <= 0 )
+                return false;
+            $lifetime = min( $lifetime, $left );
+        }
+        return $lifetime;
+    }
+
+    /**
+     * The ViewCacheTweaks of a node (site.ini [ContentSettings] ViewCacheTweaks[<node id>], else ViewCacheTweaks[global]),
+     * '' when none is set.
+     *
+     * @param int|null $nodeID null: the global tweaks only
+     * @return string
+     */
+    static function viewCacheTweak( $nodeID = null )
+    {
+        $ini = eZINI::instance();
+        if ( !$ini->hasVariable( 'ContentSettings', 'ViewCacheTweaks' ) )
+        {
+            return '';
+        }
+        $viewCacheTweaks = $ini->variable( 'ContentSettings', 'ViewCacheTweaks' );
+        if ( $nodeID !== null && isset( $viewCacheTweaks[$nodeID] ) )
+        {
+            return (string)$viewCacheTweaks[$nodeID];
+        }
+        return isset( $viewCacheTweaks['global'] ) ? (string)$viewCacheTweaks['global'] : '';
+    }
+
+    /**
+     * The parts of a content view cache key that depend on the user, as generateViewCacheFile() puts them in the key:
+     * userroles (role ids), userlimitedlist (values of limited assignments), discountlist and, when the user chose
+     * another interface (expUISwitch), uiswitch. A ViewCacheTweak ignore_userroles, ignore_userlimitedlist or
+     * ignore_discountlist leaves its part out. Two users with the same parts share the cache files of every view, as
+     * far as the parts of the view itself (preferences of CachedViewPreferences, keys of content/view/cachekeys
+     * listeners) do not differ.
+     *
+     * @param eZUser $user
+     * @param string $viewCacheTweak
+     * @return array name => string
+     */
+    static function userCacheKeys( $user, $viewCacheTweak = '' )
+    {
+        $keys = array();
+        if ( strpos( $viewCacheTweak, 'ignore_userroles' ) === false )
+        {
+            $keys['userroles'] = implode( '.', $user->roleIDList() ?? [] );
+        }
+
+        if ( strpos( $viewCacheTweak, 'ignore_userlimitedlist' ) === false )
+        {
+            $keys['userlimitedlist'] = implode( '.', $user->limitValueList() ?? [] );
+        }
+
+        if ( strpos( $viewCacheTweak, 'ignore_discountlist' ) === false )
+        {
+            $keys['discountlist'] = implode( '.', eZUserDiscountRule::fetchIDListByUserID( $user->attribute( 'contentobject_id' ) ) ?? [] );
+        }
+
+        // the signed-in user's interface choices (expUISwitch: another interface language, ...); only when one is
+        // applied, so every other cache file keeps its name
+        if ( !empty( $GLOBALS['expUISwitchVariantKey'] ) )
+        {
+            $keys['uiswitch'] = (string)$GLOBALS['expUISwitchVariantKey'];
+        }
+        return $keys;
+    }
+
+    /**
+     * The part userpreferences of a view cache key: for each preference of a CachedViewPreferences list
+     * ("name=default;name2"), "p:name=value;" with the user's value, else with the default; a preference with neither
+     * adds nothing.
+     *
+     * @param string $preferenceList a value of site.ini [ContentSettings] CachedViewPreferences[]
+     * @param array $values the user's preferences (eZPreferences::values()), name => value
+     * @return string
+     */
+    static function userPreferencesKey( $preferenceList, array $values )
+    {
+        $pString = '';
+        foreach ( explode( ';', (string)$preferenceList ) as $pref )
+        {
+            $pref = explode( '=', $pref );
+            if ( isset( $pref[0] ) )
+            {
+                if ( isset( $values[$pref[0]] ) )
+                    $pString .= 'p:' . $pref[0] . '='. $values[$pref[0]]. ';';
+                else if ( isset( $pref[1] ) )
+                    $pString .= 'p:' . $pref[0] . '='. $pref[1]. ';';
+            }
+        }
+        return $pString;
+    }
+
     static function generateViewCacheFile( $user, $nodeID, $offset, $layout, $language, $viewMode, $viewParameters = false, $cachedViewPreferences = false, $viewCacheTweak = '' )
     {
         $cacheNameExtra = '';
@@ -287,17 +524,9 @@ class eZNodeviewfunctions
             $language = false;
         }
 
-        if ( !$viewCacheTweak && $ini->hasVariable( 'ContentSettings', 'ViewCacheTweaks' ) )
+        if ( !$viewCacheTweak )
         {
-            $viewCacheTweaks = $ini->variable( 'ContentSettings', 'ViewCacheTweaks' );
-            if ( isset( $viewCacheTweaks[$nodeID] ) )
-            {
-                $viewCacheTweak = $viewCacheTweaks[$nodeID];
-            }
-            else if ( isset( $viewCacheTweaks['global'] ) )
-            {
-                $viewCacheTweak = $viewCacheTweaks['global'];
-            }
+            $viewCacheTweak = self::viewCacheTweak( $nodeID );
         }
 
         // should we use current siteaccess or let several siteaccesse share cache?
@@ -310,34 +539,41 @@ class eZNodeviewfunctions
             $currentSiteAccess = $ini->variable( 'SiteSettings', 'DefaultAccess' );
         }
 
-        $cacheHashArray = array( $nodeID,
-                                 $viewMode,
-                                 $language,
-                                 $offset,
-                                 $layout );
+        // Named keys, so a listener of content/view/cachekeys can find them; the hash reads the values only
+        $cacheHashArray = array( 'node_id' => $nodeID,
+                                 'viewmode' => $viewMode,
+                                 'language' => $language,
+                                 'offset' => $offset,
+                                 'layout' => $layout );
 
-        // several user related cache tweaks
-        if ( strpos( $viewCacheTweak, 'ignore_userroles' ) === false )
+        // several user related cache tweaks (userCacheKeys(): the same parts the debug bar shows as the user's cache
+        // profile); kept in their places, so the file names stay as they were
+        $userKeys = self::userCacheKeys( $user, $viewCacheTweak );
+        foreach ( array( 'userroles', 'userlimitedlist', 'discountlist' ) as $key )
         {
-            $cacheHashArray[] = implode( '.', $user->roleIDList() );
+            if ( array_key_exists( $key, $userKeys ) )
+            {
+                $cacheHashArray[$key] = $userKeys[$key];
+            }
         }
 
-        if ( strpos( $viewCacheTweak, 'ignore_userlimitedlist' ) === false )
-        {
-            $cacheHashArray[] = implode( '.', $user->limitValueList() );
-        }
+        $cacheHashArray['access_path'] = eZSys::indexFile();
 
-        if ( strpos( $viewCacheTweak, 'ignore_discountlist' ) === false )
-        {
-            $cacheHashArray[] = implode( '.', eZUserDiscountRule::fetchIDListByUserID( $user->attribute( 'contentobject_id' ) ) );
-        }
+        // The directory the index file was reached through and a host other than SiteURL's: ezurl writes both into
+        // the links of the page, so a page rendered at https://example.com/clone.example.com/about or on another
+        // host of a wildcard never reaches https://example.com/about. Only added when not empty, so the file names
+        // at the root of the siteaccess's own host stay as they were
+        $linkScope = eZSys::linkScopeKey();
+        if ( $linkScope !== '' )
+            $cacheHashArray['link_scope'] = $linkScope;
 
-        $cacheHashArray[] = eZSys::indexFile();
+        if ( array_key_exists( 'uiswitch', $userKeys ) )
+            $cacheHashArray['uiswitch'] = $userKeys['uiswitch'];
 
         // Add access type to cache hash if current access is uri type (so uri and host doesn't share cache)
         if ( strpos( $viewCacheTweak, 'ignore_siteaccess_type' ) === false && $GLOBALS['eZCurrentAccess']['type'] === eZSiteAccess::TYPE_URI )
         {
-            $cacheHashArray[] = eZSiteAccess::TYPE_URI;
+            $cacheHashArray['siteaccess_type'] = eZSiteAccess::TYPE_URI;
         }
 
         // Make the cache unique for every logged in user
@@ -349,7 +585,7 @@ class eZNodeviewfunctions
         // Add the request protocol to the cache key generation
         if ( strpos( $viewCacheTweak, 'protocol' ) !== false )
         {
-            $cacheHashArray[] = eZSys::isSSLNow();
+            $cacheHashArray['protocol'] = eZSys::isSSLNow();
         }
 
         // Make the cache unique for every case of view parameters
@@ -363,7 +599,7 @@ class eZNodeviewfunctions
                     continue;
                 $vpString .= 'vp:' . $key . '=' . $value;
             }
-            $cacheHashArray[] = $vpString;
+            $cacheHashArray['viewparameters'] = $vpString;
         }
 
         // Make the cache unique for every case of the preferences
@@ -378,32 +614,67 @@ class eZNodeviewfunctions
 
         if ( strpos( $viewCacheTweak, 'ignore_userpreferences' ) === false && isset ( $depPreferences[$viewMode] ) )
         {
-            $depPreferences = explode( ';', $depPreferences[$viewMode] );
-            $pString = '';
             // Fetch preferences for the specified user
-            $preferences = eZPreferences::values( $user );
-            foreach( $depPreferences as $pref )
-            {
-                $pref = explode( '=', $pref );
-                if ( isset( $pref[0] ) )
-                {
-                    if ( isset( $preferences[$pref[0]] ) )
-                        $pString .= 'p:' . $pref[0] . '='. $preferences[$pref[0]]. ';';
-                    else if ( isset( $pref[1] ) )
-                        $pString .= 'p:' . $pref[0] . '='. $pref[1]. ';';
-                }
-            }
-            $cacheHashArray[] = $pString;
+            $cacheHashArray['userpreferences'] = self::userPreferencesKey( $depPreferences[$viewMode], eZPreferences::values( $user ) );
         }
 
-        $cacheFile = $nodeID . '-' . $cacheNameExtra . md5( implode( '-', $cacheHashArray ) ) . '.cache';
+        // An extension adds keys (a permission the roles do not show) or leaves some out (a class whose pages are the
+        // same for everyone); a listener that returns no array changes nothing
+        $kernelKeys = $cacheHashArray;
+        $filtered = ezpEvent::getInstance()->filter( 'content/view/cachekeys', $cacheHashArray,
+                                                     array( 'user' => $user,
+                                                            'node_id' => $nodeID,
+                                                            'view_mode' => $viewMode,
+                                                            'language' => $language,
+                                                            'offset' => $offset,
+                                                            'layout' => $layout,
+                                                            'view_parameters' => $viewParameters,
+                                                            'view_cache_tweak' => $viewCacheTweak ) );
+        if ( is_array( $filtered ) )
+        {
+            // The hash reads the values as strings: a value that is not a string, number, bool or null (an array, an
+            // object) would hash as "Array" or fail, so it is left out with a warning
+            foreach ( $filtered as $key => $value )
+            {
+                if ( $value !== null && !is_scalar( $value ) )
+                {
+                    eZDebug::writeWarning( "A listener of content/view/cachekeys returned the key '$key' as " . gettype( $value ) .
+                                           '; only strings and numbers are used, it was left out', __METHOD__ );
+                    unset( $filtered[$key] );
+                }
+            }
+            // The node, view mode, language, offset and layout always stay: without them two views of a node (full and
+            // line, two languages) would share one file. Kept first, in their order, so a listener that leaves them
+            // in place gets the same file names
+            $structural = array_intersect_key( $cacheHashArray, array_flip( array( 'node_id', 'viewmode', 'language', 'offset', 'layout' ) ) );
+            $missing = array_diff_key( $structural, $filtered );
+            if ( $missing )
+            {
+                eZDebug::writeWarning( 'A listener of content/view/cachekeys left out ' . implode( ', ', array_keys( $missing ) ) .
+                                       '; they always stay', __METHOD__ );
+            }
+            $cacheHashArray = array_replace( $structural, $filtered );
+        }
+
+        $cacheHash = md5( implode( '-', $cacheHashArray ) );
+        $cacheFile = $nodeID . '-' . $cacheNameExtra . $cacheHash . '.cache';
         $extraPath = eZDir::filenamePath( $nodeID );
         $cacheDir = eZDir::path( array( eZSys::cacheDirectory(), $ini->variable( 'ContentSettings', 'CacheDir' ), $currentSiteAccess, $extraPath ) );
         $cachePath = eZDir::path( array( $cacheDir, $cacheFile ) );
+        // The keys as hashed, and those a listener added or changed, for the debug bar's Rendering tab
+        $fromListeners = array();
+        foreach ( empty( $GLOBALS['eZDebugEnabled'] ) && empty( $GLOBALS['eZDebugCollect'] ) ? array() : $cacheHashArray as $key => $value )
+        {
+            if ( !array_key_exists( $key, $kernelKeys ) || (string)$kernelKeys[$key] !== (string)$value )
+                $fromListeners[] = $key;
+        }
 
         return array( 'cache_path' => $cachePath,
                       'cache_dir' => $cacheDir,
-                      'cache_file' => $cacheFile );
+                      'cache_file' => $cacheFile,
+                      'cache_hash' => $cacheHash,
+                      'cache_keys' => $cacheHashArray,
+                      'cache_keys_from_listeners' => $fromListeners );
     }
 
     /**
@@ -441,6 +712,7 @@ class eZNodeviewfunctions
             // return an eZClusterFileFailure if it has
             if ( isset( $Result['no_cache'] ) )
             {
+                class_exists( 'expRenderStats' ) && expRenderStats::noteViewCacheExpired( 'Cache has been disabled for this node (no_cache)' );
                 return new eZClusterFileFailure( 3, "Cache has been disabled for this node" );
             }
 
@@ -454,6 +726,13 @@ class eZNodeviewfunctions
                     $cacheExpired = true;
                     $expiryReason = 'Content cache is expired by cache_ttl=' . $cacheTTL;
                 }
+            }
+            // ... and when the expiry its templates asked for ({cache_until()}) has come
+            $cachedExpiry = is_array( $Result ) ? self::cachedViewExpiry( $Result, $mtime ) : null;
+            if ( !$cacheExpired && $cachedExpiry !== null && time() >= $cachedExpiry )
+            {
+                $cacheExpired = true;
+                $expiryReason = 'Content cache is expired by cache_until (' . date( 'c', $cachedExpiry ) . ')';
             }
 
             // Check if template source files are newer, but only if the cache is not expired
@@ -484,6 +763,10 @@ class eZNodeviewfunctions
 
             if ( !$cacheExpired )
             {
+                // The page keeps the view's expiry: the caches after this one get the time that is left
+                if ( $cachedExpiry !== null && class_exists( 'expCacheUntil' ) )
+                    expCacheUntil::limit( $cachedExpiry, isset( $Result['cache_expires_source'] )
+                                                         ? 'view cache: ' . $Result['cache_expires_source'] : 'view cache' );
                 if ( !isset( $Result['content_info'] ) )
                 {
                     // set error type & number for kernel errors (see https://jira.ez.no/browse/EZP-23046)
@@ -497,6 +780,7 @@ class eZNodeviewfunctions
                             )
                         );
                     }
+                    class_exists( 'expRenderStats' ) && expRenderStats::noteViewCacheHit( $file, $mtime );
                     return $Result;
                 }
                 $keyArray = array( array( 'object', $Result['content_info']['object_id'] ),
@@ -530,6 +814,7 @@ class eZNodeviewfunctions
                 $res = eZTemplateDesignResource::instance();
                 $res->setKeys( $keyArray );
 
+                class_exists( 'expRenderStats' ) && expRenderStats::noteViewCacheHit( $file, $mtime );
                 return $Result;
             }
         }
@@ -541,6 +826,7 @@ class eZNodeviewfunctions
         // Cache is expired so return specialized cluster object
         if ( !isset( $expiryReason ) )
             $expiryReason = 'Content cache is expired';
+        class_exists( 'expRenderStats' ) && expRenderStats::noteViewCacheExpired( $expiryReason );
         return new eZClusterFileFailure( 1, $expiryReason );
     }
 
@@ -566,6 +852,25 @@ class eZNodeviewfunctions
      */
     static public function contentViewGenerate( $file, $args )
     {
+        $start = microtime( true );
+        $retval = self::contentViewGenerateResult( $file, $args );
+        // Stored only with a file and 'store' (not when the cache file said no_cache), for the debug bar's Rendering tab
+        class_exists( 'expRenderStats' ) && expRenderStats::noteViewGenerated( $file !== false && !empty( $retval['store'] ) ? $file : false, ( microtime( true ) - $start ) * 1000,
+                                           isset( $retval['binarydata'] ) && is_string( $retval['binarydata'] ) ? strlen( $retval['binarydata'] ) : null );
+        return $retval;
+    }
+
+    /**
+     * What contentViewGenerate() returns.
+     *
+     * @param string|false $file
+     * @param array $args
+     * @return array
+     */
+    static protected function contentViewGenerateResult( $file, $args )
+    {
+        // Read before anything of the node is fetched, so that a clear during the render shows up as a change
+        $before = eZExpiryHandler::currentValues( array( 'content-view-cache', 'content-view-cache-sequence' ) );
         extract( $args );
         $node = eZContentObjectTreeNode::fetch( $NodeID );
         if ( !$node instanceof eZContentObjectTreeNode )
@@ -574,7 +879,6 @@ class eZNodeviewfunctions
             {
                 return self::contentViewGenerateError( $Module, eZError::KERNEL_NO_DB_CONNECTION, false );
             }
-
             return self::contentViewGenerateError( $Module, eZError::KERNEL_NOT_AVAILABLE );
         }
 
@@ -589,13 +893,16 @@ class eZNodeviewfunctions
             return self::contentViewGenerateError( $Module, eZError::KERNEL_ACCESS_DENIED );
         }
 
-        if ( !$node->canRead() )
+        $currentUser = eZUser::currentUser();
+        $canReadResult = $node->canRead();
+        if ( !$canReadResult )
         {
+            $accessList = $node->checkAccess( 'read', false, false, true );
             return self::contentViewGenerateError(
                 $Module,
                 eZError::KERNEL_ACCESS_DENIED,
                 true,
-                array( 'AccessList' => $node->checkAccess( 'read', false, false, true ) )
+                array( 'AccessList' => $accessList )
             );
         }
 
@@ -617,9 +924,32 @@ class eZNodeviewfunctions
         $retval = array( 'content' => $result,
                          'scope'   => 'viewcache',
                          'store'   => !( isset( $noCache ) and $noCache ) );
+        // A render that overlapped a clear of the view cache may hold data read before it: it is only returned
+        if ( $retval['store'] && eZExpiryHandler::changedSince( $before ) )
+            $retval['store'] = false;
         if ( $file !== false && $retval['store'] )
-            $retval['binarydata'] = serialize( $result );
+            $retval['binarydata'] = serialize( self::viewCacheFileData( $result ) );
         return $retval;
+    }
+
+    /**
+     * Returns what the view cache file of a node view result holds.
+     *
+     * A result with cache_ttl=0 (no_cache) is never read back from the cache, so its file
+     * keeps only the no-cache advice: the next requests learn from it that they generate
+     * without the cache lock and store nothing, and the file stays a few bytes instead of
+     * the whole page.
+     *
+     * @param array $result Result of generateNodeViewData()
+     * @return array
+     */
+    static public function viewCacheFileData( array $result )
+    {
+        if ( isset( $result['no_cache'] ) && $result['no_cache'] )
+        {
+            return array( 'no_cache' => true, 'cache_ttl' => 0 );
+        }
+        return $result;
     }
 
     /**

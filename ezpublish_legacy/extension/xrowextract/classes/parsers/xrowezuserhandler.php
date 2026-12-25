@@ -2,10 +2,11 @@
 
 class XroweZUserHandler extends XrowBaseHandler
 {
-	public function exportAttribute( &$attribute )
+	/** @param eZContentObjectAttribute $attribute */
+	public function exportAttribute( &$attribute ): string
 	{
 		$content = $attribute->content();
-		return $this->escape( $content->attribute( 'login' ) );
+		return $this->escape( $content instanceof eZUser ? $content->attribute( 'login' ) : '' );
 	}
 }
 ?>

@@ -1,6 +1,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ Image Editor extension for eZ Publish
 // SOFTWARE RELEASE: 0.1 (preview only)
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -39,7 +40,7 @@ ezie.gui.config.zoom_impl = function() {
             'height': 'auto'
         });
 
-        img.load(function() {
+        img.on('load', function() {
             realWidth = this.width;
             realHeight = this.height;
             setZoom(currentZoom);
@@ -124,7 +125,7 @@ ezie.gui.config.zoom_impl = function() {
 
         $.log('fromcache : "' + typeof fromCache + '"');
 
-        img.load(function() {
+        img.on('load', function() {
             $.log('rezoom from load');
 
             // this is in case the image has been resized but the load function triggered

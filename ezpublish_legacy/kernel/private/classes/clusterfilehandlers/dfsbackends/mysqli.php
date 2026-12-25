@@ -2,6 +2,7 @@
 /**
  * File containing the eZDFSFileHandlerMySQLiBackend class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -46,7 +47,7 @@ CREATE TABLE ezdfsfile_cache (
 ) ENGINE=InnoDB;
  */
 
-class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
+class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier, expDFSFileHandlerDBBackendInterface
 {
     /**
      * Wait for n microseconds until retry if copy fails, to avoid DFS overload.
@@ -537,8 +538,10 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
         // Convert wildcard to regexp.
         $regex = '^' . mysqli_real_escape_string( $this->db, $wildcard ) . '$';
 
+        // A literal dot is \. in the regular expression, so \\. inside the SQL string literal: a single backslash
+        // was taken by the string literal itself and the dot matched any character (wild/a.txt also matched aXtxt).
         $regex = str_replace( array( '.'  ),
-                              array( '\.' ),
+                              array( '\\\\.' ),
                               $regex );
 
         $regex = str_replace( array( '?', '*',  '{', '}', ',' ),
@@ -709,68 +712,73 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
         $metaData = $this->_fetchMetadata( $filePath );
         if ( !$metaData )
         {
-            // @todo Throw an exception
             eZDebug::writeError( "File '$filePath' does not exist while trying to fetch.", __METHOD__ );
             return false;
         }
 
         $dfsFileSize = $this->dfsbackend->getDfsFileSize( $filePath );
+        $maxTries = max( 1, (int)$this->maxCopyTries );
         $loopCount = 0;
         $localFileSize = 0;
 
-        do
+        // The copy is checked under its temporary name, and only a complete copy takes the file's own name: a short
+        // or failed copy never replaces (or freshens the mtime of) the local file that other requests read.
+        while ( $dfsFileSize !== false && $loopCount < $maxTries )
         {
-            // create temporary file
-            $tmpid = getmypid() . '-' . mt_rand() .'tmp';
+            $tmpid = getmypid() . '-' . mt_rand() . 'tmp';
             if ( strrpos( $filePath, '.' ) > 0 )
-                $tmpFilePath = substr_replace( $filePath, $tmpid, strrpos( $filePath, '.' ), 0  );
+                $tmpFilePath = substr_replace( $filePath, $tmpid, strrpos( $filePath, '.' ), 0 );
             else
                 $tmpFilePath = $filePath . '.' . $tmpid;
             $this->mkdir_p( dirname( $tmpFilePath ) );
             eZDebugSetting::writeDebug( 'kernel-clustering', "copying DFS://$filePath to FS://$tmpFilePath on try: $loopCount " );
 
-            // copy DFS file to temporary FS path
-            // @todo Throw an exception
             if ( !$this->dfsbackend->copyFromDFS( $filePath, $tmpFilePath ) )
             {
-                eZDebug::writeError("Failed copying DFS://$filePath to FS://$tmpFilePath ");
+                eZDebug::writeError( "Failed copying DFS://$filePath to FS://$tmpFilePath " );
+                if ( file_exists( $tmpFilePath ) )
+                    unlink( $tmpFilePath );
                 usleep( self::TIME_UNTIL_RETRY );
                 ++$loopCount;
                 continue;
             }
 
-            if ( $uniqueName !== true )
+            clearstatcache( true, $tmpFilePath );
+            $localFileSize = @filesize( $tmpFilePath );
+            if ( $localFileSize === false || (int)$localFileSize !== (int)$dfsFileSize )
             {
-                if( !eZFile::rename( $tmpFilePath, $filePath, false, eZFile::CLEAN_ON_FAILURE | eZFile::APPEND_DEBUG_ON_FAILURE ) )
-                {
-                    usleep( self::TIME_UNTIL_RETRY );
-                    ++$loopCount;
-                    continue;
-                }
+                if ( file_exists( $tmpFilePath ) )
+                    unlink( $tmpFilePath );
+                usleep( self::TIME_UNTIL_RETRY );
+                ++$loopCount;
+                // Another server may have stored the file again while it was copied (a server that has just joined
+                // the cluster reads cache files the others keep rewriting): the next try compares with the size the
+                // share has now, not with the one read before the first try.
+                $dfsFileSize = $this->dfsbackend->getDfsFileSize( $filePath );
+                continue;
             }
-            $filePath = ($uniqueName) ? $tmpFilePath : $filePath ;
 
-            // If all data has been written correctly, return the filepath.
-            // Otherwise let the loop continue
+            if ( $uniqueName === true )
+                return $tmpFilePath;
+
+            if ( !eZFile::rename( $tmpFilePath, $filePath, false, eZFile::CLEAN_ON_FAILURE | eZFile::APPEND_DEBUG_ON_FAILURE ) )
+            {
+                usleep( self::TIME_UNTIL_RETRY );
+                ++$loopCount;
+                continue;
+            }
             clearstatcache( true, $filePath );
-            $localFileSize = filesize( $filePath );
-            if ( $dfsFileSize == $localFileSize )
-            {
-                return $filePath;
-            }
-            // Sizes might have been corrupted by FS problems. Enforcing temp file removal.
-            else if ( file_exists( $tmpFilePath ) )
-            {
-                unlink( $tmpFilePath );
-            }
-
-            usleep( self::TIME_UNTIL_RETRY );
-            ++$loopCount;
+            return $filePath;
         }
-        while ( $dfsFileSize > $localFileSize && $loopCount < $this->maxCopyTries );
 
-        // Copy from DFS has failed :-(
-        eZDebug::writeError( "Size ({$localFileSize}) of written data for file '{$filePath}' does not match expected size {$metaData['size']}", __METHOD__ );
+        // No complete copy could be made: the local copy under the file's own name is removed, so it is never served
+        // afterwards as if it were current (stale-cache mode serves an existing local file whatever its age).
+        if ( $uniqueName !== true && file_exists( $filePath ) )
+        {
+            @unlink( $filePath );
+            clearstatcache( true, $filePath );
+        }
+        eZDebug::writeError( "Size ({$localFileSize}) of written data for file '{$filePath}' does not match expected size " . ( $dfsFileSize === false ? 'unknown (no DFS file)' : $dfsFileSize ), __METHOD__ );
         return false;
     }
 
@@ -1169,8 +1177,9 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
         }
         else
         {
-            /// @todo to be fixed: will this generate a warning?
-            eZDebug::writeError( $sql, "$msg: " . mysqli_error() );
+            // No connection: mysqli_error() needs one (a call without it threw ArgumentCountError on PHP 8); the
+            // connect error is the one that applies
+            eZDebug::writeError( $sql, "$msg: " . mysqli_connect_error() );
         }
     }
 
@@ -1296,7 +1305,7 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
      *
      * @return bool|array
      */
-    protected function _selectOne( $query, $fname, $error = false, $debug = false, $fetchCall )
+    protected function _selectOne( $query, $fname, $error, $debug, $fetchCall )
     {
         eZDebug::accumulatorStart( 'mysql_cluster_query', 'MySQL Cluster', 'DB queries' );
         $time = microtime( true );
@@ -1519,7 +1528,21 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
         eZDebug::accumulatorStart( 'mysql_cluster_query', 'MySQL Cluster', 'DB queries' );
         $time = microtime( true );
 
-        $res = mysqli_query( $this->db, $query );
+        // a caller passing $reportError = false handles the failure itself through mysqli_errno() (for
+        // _startCacheGeneration() the duplicate key means "being generated"). With mysqli reporting errors as
+        // exceptions, PHP 8.1's default, the failed INSERT threw instead, and startCacheGeneration() caught it and
+        // returned false: never the remaining generation time, and a timed-out generation was never taken over.
+        // Measured: eZDFSFileHandlerTest::testStartCacheGeneration, "Failed asserting that false is of type int".
+        try
+        {
+            $res = mysqli_query( $this->db, $query );
+        }
+        catch ( mysqli_sql_exception $e )
+        {
+            if ( $reportError )
+                throw $e;
+            $res = false;
+        }
         if ( !$res && $reportError )
         {
             $this->_error( $query, $fname );
@@ -1549,7 +1572,7 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
         {
             return 'NULL';
         }
-        elseif ( is_integer( $value ) )
+        elseif ( is_int( $value ) )
         {
             return (string)$value;
         }
@@ -1657,8 +1680,13 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
         $query = 'INSERT INTO ' . $this->dbTable( $filePath ) . ' ( '. implode(', ', array_keys( $insertData ) ) . ' ) ' .
                  "VALUES(" . implode( ', ', $insertData ) . ")";
 
-        if ( !$this->_query( $query, "_startCacheGeneration( $filePath )", false ) )
+        // Up to three tries: the .generating row a duplicate key reports can be gone (its generation ended) before
+        // it is read, and the insert is then tried again
+        for ( $attempt = 0; $attempt < 3; ++$attempt )
         {
+            if ( $this->_query( $query, "_startCacheGeneration( $filePath )", false ) )
+                return array( 'result' => 'ok', 'mtime' => $mtime );
+
             $errno = mysqli_errno( $this->db );
 
             // once deadlock found / lock wait timeout found, we return ko status which will force read from stale cache
@@ -1678,46 +1706,52 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
                 // @todo throw an exception
                 return array( 'result' => 'error' );
             }
+
             // error 1062 is expected, since it means duplicate key (file is being generated)
-            else
+            // generation timout check
+            $row = $this->_selectOneRow( "SELECT mtime FROM " . $this->dbTable( $filePath ) . " WHERE name_hash = {$nameHash}", $fname, false, false );
+
+            // The generation ended between the two statements (the row was renamed or removed): the next try takes the
+            // next generation. Taking over a row that is not there built "... AND mtime = " with no value, an SQL
+            // syntax error that ended the request with a 500.
+            if ( !$row || !isset( $row[0] ) || !is_numeric( $row[0] ) )
+                continue;
+
+            $remainingGenerationTime = $this->remainingCacheGenerationTime( $row );
+            if ( $remainingGenerationTime >= 0 )
+                return array( 'result' => 'ko', 'remaining' => $remainingGenerationTime );
+
+            $previousMTime = (int)$row[0];
+
+            eZDebugSetting::writeDebug( 'kernel-clustering', "$filePath generation has timedout, taking over", __METHOD__ );
+            $updateQuery = "UPDATE " . $this->dbTable( $filePath ) . " SET mtime = {$mtime} WHERE name_hash = {$nameHash} AND mtime = {$previousMTime}";
+
+            // we run the query manually since the default _query won't
+            // report affected rows
+            try
             {
-                // generation timout check
-                $query = "SELECT mtime FROM " . $this->dbTable( $filePath ) . " WHERE name_hash = {$nameHash}";
-                $row = $this->_selectOneRow( $query, $fname, false, false );
-
-                // file has been renamed, i.e it is no longer a .generating file
-                if ( $row and !isset( $row[0] ) )
-                    return array( 'result' => 'ok', 'mtime' => $mtime );
-
-                $remainingGenerationTime = $this->remainingCacheGenerationTime( $row );
-                if ( $remainingGenerationTime < 0 )
-                {
-                    $previousMTime = $row[0];
-
-                    eZDebugSetting::writeDebug( 'kernel-clustering', "$filePath generation has timedout, taking over", __METHOD__ );
-                    $updateQuery = "UPDATE " . $this->dbTable( $filePath ) . " SET mtime = {$mtime} WHERE name_hash = {$nameHash} AND mtime = {$previousMTime}";
-
-                    // we run the query manually since the default _query won't
-                    // report affected rows
-                    $res = mysqli_query( $this->db, $updateQuery );
-                    if ( ( $res !== false ) and mysqli_affected_rows( $this->db ) == 1 )
-                    {
-                        return array( 'result' => 'ok', 'mtime' => $mtime );
-                    }
-                    else
-                    {
-                        // @todo This would require an actual error handling
-                        eZDebug::writeError( "An error occured taking over timedout generating cache file $generatingFilePath (".mysqli_error( $this->db ).")", __METHOD__ );
-                        return array( 'result' => 'error' );
-                    }
-                }
-                else
-                {
-                    return array( 'result' => 'ko', 'remaining' => $remainingGenerationTime );
-                }
+                $res = mysqli_query( $this->db, $updateQuery );
             }
+            catch ( mysqli_sql_exception $e )
+            {
+                $res = false;
+            }
+            if ( ( $res !== false ) and mysqli_affected_rows( $this->db ) == 1 )
+            {
+                return array( 'result' => 'ok', 'mtime' => $mtime );
+            }
+            if ( $res !== false )
+            {
+                // another process took the generation over first
+                return array( 'result' => 'ko', 'remaining' => (int)self::$dbparams['cache_generation_timeout'] );
+            }
+
+            // @todo This would require an actual error handling
+            eZDebug::writeError( "An error occured taking over timedout generating cache file $generatingFilePath (".mysqli_error( $this->db ).")", __METHOD__ );
+            return array( 'result' => 'error' );
         }
-        return array( 'result' => 'ok', 'mtime' => $mtime );
+
+        return array( 'result' => 'ko', 'remaining' => 0 );
     }
 
     /**
@@ -1764,6 +1798,14 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
 
             // the original file does not exist: we move the generating file
             $res = $this->_query( "SELECT * FROM " . $this->dbTable( $filePath ) . " WHERE name_hash = " . $this->_md5( $filePath ) . " FOR UPDATE", $fname, false );
+            // since _query() reports a failure with $reportError = false as false instead of throwing, a lock
+            // wait timeout, deadlock or lost connection here ends like the other failures of this method, instead of
+            // a TypeError from mysqli_num_rows( false ) with the transaction left open.
+            if ( !$res )
+            {
+                $this->_rollback( $fname );
+                return false;
+            }
             if ( mysqli_num_rows( $res ) == 0 )
             {
                 $metaData = $generatingMetaData;
@@ -1835,12 +1877,30 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
         eZDebug::accumulatorStart( 'mysql_cluster_query', 'MySQL Cluster', 'DB queries' );
         $time = microtime( true );
 
+        // No generation of this process (its start time is false when startCacheGeneration() was never called or
+        // did not grant one, as after a failed fetch): there is no .generating row of ours to check. The query
+        // below would end in "AND mtime = " with no value, an SQL syntax error.
+        if ( !is_numeric( $generatingFileMtime ) )
+        {
+            eZDebug::accumulatorStop( 'mysql_cluster_query' );
+            return false;
+        }
+        $generatingFileMtime = (int)$generatingFileMtime;
+
         $nameHash = $this->_md5( $generatingFilePath );
         $newMtime = time();
 
         // The update query will only succeed if the mtime wasn't changed in between
         $query = "UPDATE " . $this->dbTable( $generatingFilePath ) . " SET mtime = $newMtime WHERE name_hash = {$nameHash} AND mtime = $generatingFileMtime";
-        $res = mysqli_query( $this->db, $query );
+        // a lock wait or a lost connection says "not ours any more" (nothing is stored) instead of ending the request
+        try
+        {
+            $res = mysqli_query( $this->db, $query );
+        }
+        catch ( mysqli_sql_exception $e )
+        {
+            $res = false;
+        }
         if ( !$res )
         {
             // @todo Throw an exception
@@ -1860,7 +1920,14 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
         if ( $numRows == 0 )
         {
             $query = "SELECT mtime FROM " . $this->dbTable( $generatingFilePath ) . " WHERE name_hash = {$nameHash}";
-            $res = mysqli_query( $this->db, $query );
+            try
+            {
+                $res = mysqli_query( $this->db, $query );
+            }
+            catch ( mysqli_sql_exception $e )
+            {
+                $res = false;
+            }
             if ( !$res )
                 return false;
             $row = mysqli_fetch_row( $res );
@@ -2046,7 +2113,7 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
             throw new InvalidArgumentException( "The split table features is disabled: cache and storage table are identical" );
         }
 
-        $like = addcslashes( eZSys::cacheDirectory(), '_' ) . DIRECTORY_SEPARATOR . '%';
+        $like = addcslashes( eZSys::cacheDirectory(), '_' ) . '/%';
 
         $query = "DELETE FROM {$this->metaDataTable} WHERE name LIKE '$like' LIMIT $limit";
         if ( !mysqli_query( $this->db, $query ) )

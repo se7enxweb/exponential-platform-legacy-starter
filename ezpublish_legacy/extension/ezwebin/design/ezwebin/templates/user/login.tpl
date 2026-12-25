@@ -1,6 +1,4 @@
 <div class="border-box">
-<div class="border-tl"><div class="border-tr"><div class="border-tc"></div></div></div>
-<div class="border-ml"><div class="border-mr"><div class="border-mc float-break">
 
 <div class="user-login">
 
@@ -32,28 +30,28 @@
 
 <div class="block">
 <label for="id1">{"Username"|i18n("design/ezwebin/user/login",'User name')}</label><div class="labelbreak"></div>
-<input class="halfbox" type="text" size="10" name="Login" id="id1" value="{$User:login|wash}" tabindex="1" />
+<input class="halfbox" type="text" size="10" name="Login" id="id1" value="{$User:login|wash}" tabindex="1">
 </div>
 
 <div class="block">
 <label for="id2">{"Password"|i18n("design/ezwebin/user/login")}</label><div class="labelbreak"></div>
-<input class="halfbox" type="password" size="10" name="Password" id="id2" value="" tabindex="1" />
+<input class="halfbox" type="password" size="10" name="Password" id="id2" value="" tabindex="1">
 </div>
 {if ezini( 'SiteSettings', 'AdditionalLoginFormActionURL' )}
     <div class="button-right">
-    <a href="{ezini( 'SiteSettings', 'AdditionalLoginFormActionURL' )}">{"Log in to the eZ Publish Administration Interface"|i18n("design/ezwebin/user/login")}</a>
+    <a href="{ezini( 'SiteSettings', 'AdditionalLoginFormActionURL' )}">{"Log in to the Exponential Administration Interface"|i18n("design/ezwebin/user/login")}</a>
     </div>
 {/if}
 {if ezini( 'Session', 'RememberMeTimeout' )}
 <div class="block">
-<input type="checkbox" tabindex="1" name="Cookie" id="id4" /><label for="id4" style="display:inline;">{"Remember me"|i18n("design/ezwebin/user/login")}</label>
+<input type="checkbox" tabindex="1" name="Cookie" id="id4" checked="checked"><label for="id4" class="inline-label">{"Remember me"|i18n("design/ezwebin/user/login")}</label>
 </div>
 {/if}
 
 <div class="buttonblock">
-<input class="defaultbutton" type="submit" name="LoginButton" value="{'Login'|i18n('design/ezwebin/user/login','Button')}" tabindex="1" />
+<input class="defaultbutton" type="submit" name="LoginButton" value="{'Login'|i18n('design/ezwebin/user/login','Button')}" tabindex="1">
 {if ezmodule( 'user/register' )}
-    <input class="button" type="submit" name="RegisterButton" id="RegisterButton" value="{'Sign up'|i18n('design/ezwebin/user/login','Button')}" tabindex="1" />
+    <input class="button" type="submit" name="RegisterButton" id="RegisterButton" value="{'Sign up'|i18n('design/ezwebin/user/login','Button')}" tabindex="1">
 {/if}
 </div>
 
@@ -61,18 +59,20 @@
     <p><a href={'/user/forgotpassword'|ezurl}>{'Forgot your password?'|i18n( 'design/ezwebin/user/login' )}</a></p>
 {/if}
 
-<input type="hidden" name="RedirectURI" value="{$User:redirect_uri|wash}" />
+<input type="hidden" name="RedirectURI" value="{$User:redirect_uri|wash}">
 
 {if and( is_set( $User:post_data ), is_array( $User:post_data ) )}
   {foreach $User:post_data as $key => $postData}
-      <input name="Last_{$key|wash}" value="{$postData|wash}" type="hidden" /><br/>
+      <input name="Last_{$key|wash}" value="{$postData|wash}" type="hidden"><br>
   {/foreach}
 {/if}
 
 </form>
 
+{* "Sign in with a passkey" ([PasskeySettings] of site.ini), as a form of its own below the sign-in form, where the
+   kernel has passkeys; it draws nothing when the view offers none *}
+{if ezmodule( 'user/passkeys' )}{include uri='design:user/parts/passkey_login.tpl'}{/if}
+
 </div>
 
-</div></div></div>
-<div class="border-bl"><div class="border-br"><div class="border-bc"></div></div></div>
 </div>

@@ -7,6 +7,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ JSCore extension for eZ Publish
 // SOFTWARE RELEASE: 1.x
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -111,7 +112,7 @@ class ezjscAjaxContent
         if ( $type === 'xml' )
             return self::xmlEncode( $ret );
         else if ( $type === 'json' )
-            return json_encode( $ret );
+            return self::jsonEncode( $ret ); // json_encode() gave false (an empty body) for invalid UTF-8
         else
             return self::textEncode( $ret );
     }
@@ -127,7 +128,7 @@ class ezjscAjaxContent
         if ( is_array( $mix ) )
             return implode(',', array_map( array('ezjscAjaxContent', 'textEncode'), array_filter( $mix ) ) );
 
-        return htmlspecialchars( $mix );
+        return htmlspecialchars( $mix, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
     }
 
     /**
@@ -146,7 +147,10 @@ class ezjscAjaxContent
             $ret = array();
             foreach ( $obj as $ob )
             {
-                $ret[] = self::simplify( $ob, $params );
+                $item = self::simplify( $ob, $params );
+                // null: a node whose object is gone (removed while the list was read), left out of the list
+                if ( $item !== null )
+                    $ret[] = $item;
             }
         }
         else
@@ -157,9 +161,34 @@ class ezjscAjaxContent
         if ( $type === 'xml' )
             return self::xmlEncode( $ret );
         else if ( $type === 'json' )
-            return json_encode( $ret );
+            return self::jsonEncode( $ret ); // json_encode() gave false (an empty body) for invalid UTF-8
         else
             return $ret;
+    }
+
+    /**
+     * The creator of an object's current version as array( 'id', 'name' ): the name null when the user has been
+     * deleted, both null when the current version is not there (an object being removed, or a broken one), never
+     * a failed attribute() call on false.
+     *
+     * @param eZContentObject $contentObject
+     * @return array
+     */
+    public static function creatorOf( $contentObject )
+    {
+        $current = $contentObject->attribute( 'current' );
+        if ( !$current instanceof eZContentObjectVersion )
+        {
+            return array( 'id' => null, 'name' => null );
+        }
+        $creator = $current->attribute( 'creator' );
+        if ( $creator instanceof eZContentObject )
+        {
+            return array( 'id'   => $creator->attribute( 'id' ),
+                          'name' => $creator->attribute( 'name' ) );
+        }
+        return array( 'id'   => $current->attribute( 'creator_id' ),
+                      'name' => null );// user has been deleted
     }
 
     /**
@@ -167,7 +196,7 @@ class ezjscAjaxContent
      *
      * @param mixed $obj
      * @param array $params
-     * @return array
+     * @return array|string|null null for a node whose object is gone
      */
     public static function simplify( $obj, $params = array() )
     {
@@ -184,6 +213,12 @@ class ezjscAjaxContent
         {
             $node          = $obj;
             $contentObject = $obj->attribute( 'object' );
+            // A node whose object is gone: a subtree removal (a content job's batches) deletes the object while
+            // its node is still listed. Nothing to describe, and every attribute() below would fail on false.
+            if ( !$contentObject instanceof eZContentObject )
+            {
+                return null;
+            }
         }
         else if( isset( $params['fetchNodeFunction'] ) && method_exists( $obj, $params['fetchNodeFunction'] ) )
         {
@@ -194,6 +229,10 @@ class ezjscAjaxContent
                 return '';
             }
             $contentObject = $node->attribute( 'object' );
+            if ( !$contentObject instanceof eZContentObject )
+            {
+                return null;
+            }
         }
         else if ( is_array( $obj ) )
         {
@@ -244,6 +283,8 @@ class ezjscAjaxContent
         $ret['class_name']              	= $contentObject->attribute( 'class_name' );
         $ret['path_identification_string'] 	= $node ? $node->attribute( 'path_identification_string' ) : '';
         $ret['translations']            	= eZContentLanguage::decodeLanguageMask($contentObject->attribute( 'language_mask' ), true);
+        // the main language, for the language badges' state (the language list is cached: no query per row)
+        $ret['initial_language']        	= (string) $contentObject->attribute( 'initial_language_code' );
         $ret['can_edit']                	= $contentObject->attribute( 'can_edit' );
 
         if ( isset( $params['formatDate'] ) )
@@ -254,17 +295,7 @@ class ezjscAjaxContent
 
         if ( isset( $params['fetchCreator'] ) )
         {
-            $creator = $contentObject->attribute( 'current' )->attribute('creator');
-            if ( $creator instanceof eZContentObject )
-            {
-                $ret['creator'] = array( 'id'   => $creator->attribute( 'id' ),
-                                         'name' => $creator->attribute('name') );
-            }
-            else
-            {
-                $ret['creator'] = array( 'id'   => $contentObject->attribute( 'current' )->attribute('creator_id'),
-                                         'name' => null );// user has been deleted
-            }
+            $ret['creator'] = self::creatorOf( $contentObject );
         }
 
         if ( isset( $params['fetchClassIcon'] ) )
@@ -372,6 +403,9 @@ class ezjscAjaxContent
             $ret['depth']                = (int) $node->attribute( 'depth' );
             $ret['priority']             = (int) $node->attribute( 'priority' );
             $ret['hidden_status_string'] = $node->attribute( 'hidden_status_string' );
+            // the flags behind it, for a mark that tells hidden from hidden by a parent without parsing the text
+            $ret['is_hidden']            = (bool) $node->attribute( 'is_hidden' );
+            $ret['is_invisible']         = (bool) $node->attribute( 'is_invisible' );
 
             if ( $params['fetchPath'] )
             {
@@ -571,6 +605,27 @@ class ezjscAjaxContent
             $formattedDate = $locale->$method( $timestamp );
 
         return $formattedDate;
+    }
+
+    /**
+     * json_encode() for autoEncode() and nodeEncode(), never false.
+     *
+     * A string that is not valid UTF-8 (a truncated multibyte character in a title, a Latin-1 value from an old
+     * import) made json_encode() return false, and ezjscore/call answered 200 with an empty body, which the client
+     * only saw as a JSON SyntaxError. Invalid bytes become U+FFFD; whatever still cannot be encoded (INF, NAN, too
+     * deep) is logged and answered with the error object ezjscore/call uses for every other failure.
+     *
+     * @param mixed $value
+     * @return string
+     */
+    public static function jsonEncode( $value )
+    {
+        $json = json_encode( $value, JSON_INVALID_UTF8_SUBSTITUTE );
+        if ( $json !== false )
+            return $json;
+
+        eZDebug::writeError( 'The response could not be encoded as JSON: ' . json_last_error_msg(), __METHOD__ );
+        return json_encode( array( 'error_text' => 'The response could not be encoded as JSON', 'content' => '' ) );
     }
 }
 

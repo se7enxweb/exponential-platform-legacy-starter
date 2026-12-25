@@ -1,6 +1,4 @@
 <div class="border-box">
-<div class="border-tl"><div class="border-tr"><div class="border-tc"></div></div></div>
-<div class="border-ml"><div class="border-mr"><div class="border-mc float-break">
 
 <div class="shop-customerorderview">
     <div class="attribute-header">
@@ -61,7 +59,7 @@
     {$Order.item.total_inc_vat|l10n( 'currency', $locale, $symbol )}
     </td>
     <td>
-    <a href={concat("/shop/orderview/",$Order.item.id,"/")|ezurl}>view</a>
+    <a href={concat("/shop/orderview/",$Order.item.id,"/")|ezurl}>{'view'|i18n( 'design/ezwebin/shop/customerorderview' )}</a>
     </td>
 </tr>
 {/section}
@@ -121,7 +119,7 @@
         {set total_inc_vat_text = concat($total_inc_vat_text, $br_tag, $info.sum_inc_vat|l10n( 'currency', $locale, $symbol )) }
 
         {if $br_tag|not()}
-            {set br_tag = '<br />'}
+            {set br_tag = '<br>'}
         {/if}
     {/foreach}
 
@@ -140,6 +138,4 @@
 
 </div>
 
-</div></div></div>
-<div class="border-bl"><div class="border-br"><div class="border-bc"></div></div></div>
 </div>

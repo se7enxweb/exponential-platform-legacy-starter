@@ -1,6 +1,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ Image Editor extension for eZ Publish
 // SOFTWARE RELEASE: 0.1 (preview only)
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -44,7 +45,7 @@ ezie.gui.variations_bar = function() {
             var config = this;
             item = $(config.selector);
 
-            item.click(function () {
+            item.on('click', function () {
                 config.click();
                 return false;
             });
@@ -54,9 +55,9 @@ ezie.gui.variations_bar = function() {
                 var p = item.closest('div.ezieBox').find('div.bottomBarContent p')
                 var oldcontent = p.html()
 
-                item.hover(function (){
+                item.on('mouseenter', function (){
                     p.html($(this).attr('title'))
-                }, function () {
+                }).on('mouseleave', function () {
                     p.html(oldcontent)
                 });
             }

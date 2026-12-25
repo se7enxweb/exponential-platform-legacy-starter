@@ -1,26 +1,11 @@
 <?php
 /**
- * File containing the ezie horizontal flip handler
+ * File containing the ezie vertical flip handler
  *
- * @copyright Copyright (C) eZ Systems AS.
- * @license For full copyright and license information view LICENSE file distributed with this source code.
- * @version //autogentag//
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
  * @package ezie
  */
-$prepare_action = new eZIEImagePreAction();
 
-$imageconverter = new eZIEezcImageConverter( eZIEImageToolFlipVertically::filter() );
-
-$imageconverter->perform(
-    $prepare_action->getImagePath(),
-    $prepare_action->getNewImagePath()
-);
-
-eZIEImageToolResize::doThumb(
-    $prepare_action->getNewImagePath(),
-    $prepare_action->getNewThumbnailPath()
-);
-
-echo (string)$prepare_action;
-eZExecution::cleanExit();
-?>
+// The code is in extension/ezie/classes/runnable/views/ezie/tool_flip_ver.php (#207); this file is the entry point.
+return \Exponential\View\Extension\Ezie\Ezie\ToolFlipVer::main( __FILE__, get_defined_vars() );

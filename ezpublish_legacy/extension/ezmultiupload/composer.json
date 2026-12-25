@@ -1,7 +1,7 @@
 {
     "name": "se7enxweb/ezmultiupload",
-    "description": "Multi-upload extension for eZ Publish legacy",
-    "type": "ezpublish-legacy-extension",
+    "description": "Multi-upload extension for Exponential Legacy",
+    "type": "exponential-extension",
     "license": "GPL-2.0-or-later",
     "authors": [
         {
@@ -11,9 +11,12 @@
     ],
     "minimum-stability": "dev",
     "require": {
-        "se7enxweb/ezpublish-legacy-installer": "*"
+        "se7enxweb/exponential-legacy-installer": "^2.2.6",
+        "se7enxweb/expui": "^1.0.0.1"
     },
     "extra": {
+        "exponential": { "status": "supported" },
+        "exponential-extension-name": "ezmultiupload",
         "ezpublish-legacy-extension-name": "ezmultiupload"
     }
 }

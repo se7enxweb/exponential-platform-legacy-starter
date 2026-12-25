@@ -1,6 +1,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ Image Editor extension for eZ Publish
 // SOFTWARE RELEASE: 0.1 (preview only)
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -85,6 +86,7 @@ ezie.gui.eziegui = function () {
         optsWindow.show();
         $.log('goshow');
 
+        placeWindows();
         show();
     };
 
@@ -104,7 +106,7 @@ ezie.gui.eziegui = function () {
 
     var initGUI = function() {
         // global functionnalities & effects
-        $(".ezieBox").hover(function() {
+        $(".ezieBox").on('mouseenter mouseleave', function() {
             if (!$(this).data("init")) {
                 $(this).data("init", true);
                 $(this).draggable({
@@ -115,7 +117,7 @@ ezie.gui.eziegui = function () {
 
         $(".closed").parent(".sectionHeader").next(".sectionContent").hide();
         // TODO: move this
-        $(".sectionHeader h4").click(function() {
+        $(".sectionHeader h4").on('click', function() {
             $(this).parent(".sectionHeader").next(".sectionContent").slideToggle();
             $(this).toggleClass("closed");
         });
@@ -130,7 +132,7 @@ ezie.gui.eziegui = function () {
              stop: ezie.gui.config.zoom().reZoom
         });
 
-        $(document).on("click", ".detachBox .sep", function() { 
+        $(document).on("click", ".detachBox .sep", function() {
             var optBox = $('#ezieOptsWindow');
             $(this).closest(".detachBox").removeClass("detachBox").addClass("attachBox").appendTo(optBox.find(".content"));
             optBox.fadeIn();
@@ -139,7 +141,7 @@ ezie.gui.eziegui = function () {
             });
             return false;
         });
-        $(document).on("click", ".detachBox .sep", function() { 
+        $(document).on("click", ".attachBox .sep", function() {
             $("#grid").animate({
                 marginRight: "161px"
             });
@@ -163,23 +165,23 @@ ezie.gui.eziegui = function () {
             }
         });
 
-        $(".tools li:not(.less) a").click(function() {
+        $(".tools li:not(.less) a").on('click', function() {
             $(this).closest(".tools").find("li").removeClass("current");
             $(this).parent("li").addClass("current");
         });
 
-        $(".filters li.more a").click(function() {
+        $(".filters li.more a").on('click', function() {
             $(".filters li.more").removeClass("current");
             $(this).parent("li").addClass("current");
         });
 
-        $(".less").mousedown(function() {
+        $(".less").on('mousedown', function() {
            $(this).addClass("click");
         });
-        $(".less").mouseup(function() {
+        $(".less").on('mouseup', function() {
            $(this).removeClass("click");
         });
-        $(".less").mouseout(function() {
+        $(".less").on('mouseout', function() {
            $(this).removeClass("click");
         });
     };
@@ -192,7 +194,27 @@ ezie.gui.eziegui = function () {
         optsWindow = new ezie.gui.opts_window();
 
         jWindow = $("#ezieMainContainer");
+        // The editor is rendered inside the content edit form. Move it to the
+        // body: its fields must not be posted with the form (pressing Enter in
+        // one of them would submit the draft), and it must not stay inside the
+        // admin column, whose stacking puts the side columns on top of it.
+        jWindow.appendTo(document.body);
         initialized = true;
+    };
+
+    // Puts the tools window and the main window side by side, centred in the
+    // viewport, so both are fully visible on small screens and at high zoom.
+    var placeWindows = function() {
+        var gap = 10;
+        var vw = $(window).width();
+        var tools = $("#ezieToolsWindow");
+        var main = $("#ezieMainWindow");
+        var toolsWidth = tools.outerWidth() || 200;
+        var mainWidth = main.outerWidth() || 700;
+        var left = Math.max(gap, Math.floor((vw - toolsWidth - mainWidth - gap) / 2));
+
+        tools.css('left', left + 'px');
+        main.css('left', Math.min(left + toolsWidth + gap, Math.max(gap, vw - mainWidth - gap)) + 'px');
     };
 
     // public methods

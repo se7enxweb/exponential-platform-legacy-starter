@@ -1,32 +1,11 @@
 <?php
 /**
+ * Entry point of extension/ezupdate/modules/update/dashboard.php
+ *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
  * @package eZUpdate
- * @author  7x <info@se7enx.com>
- * @date    2 Nov 2024
- **/
+ */
 
-$http    = eZHTTPTool::instance();
-$module  = $Params['Module'];
-$composer     = eZUpdateManager::getInstance();
-$error   = null;
-$message = null;
-$output  = null;
-
-if( $module->isCurrentAction( 'CheckoutUpdateComposerPackage' ) ) {
-        $output = $composer->updatePackages();
-}
-
-$tpl = eZTemplate::factory();
-$tpl->setVariable( 'composer_manager', $composer );
-$tpl->setVariable( 'error', $error );
-$tpl->setVariable( 'message', $message );
-$tpl->setVariable( 'output',  $output );
-
-$Result = array();
-$Result['content'] = $tpl->fetch( 'design:ezupdate/dashboard.tpl' );
-$Result['path']    = array(
-	array(
-		'text' => ezpI18n::tr( 'extension/ezupdate', 'Update' ),
-		'url'  => false
-	)
-);
+// The code is in extension/ezupdate/classes/runnable/views/update/dashboard.php (#207); this file is the entry point.
+return \Exponential\View\Extension\Ezupdate\Update\Dashboard::main( __FILE__, get_defined_vars() );

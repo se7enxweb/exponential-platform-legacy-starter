@@ -4,6 +4,7 @@
 //
 // SOFTWARE NAME: eZ Star Rating
 // SOFTWARE RELEASE: 2.x
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 2008 Bruce Morrison, 2009-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -35,13 +36,15 @@
 class ezsrRatingObjectTreeNode extends eZContentObjectTreeNode
 {
      /**
-     * Construct
+     * Construct, shouldn't be called directly
+     * Use {@link ezsrRatingObjectTreeNode::makeObjectsArray()} to create new objects.
      * 
+     * @access protected
      * @param array $row
      */
-    protected function __construct( $row )
+    public function __construct( $row )
     {
-        $this->eZContentObjectTreeNode( $row );
+        $this->eZPersistentObject( $row );
     }
 
     /** definition of ezsrRatingObjectTreeNode, extends eZContentObjectTreeNode definition
@@ -69,7 +72,7 @@ class ezsrRatingObjectTreeNode extends eZContentObjectTreeNode
     
     // Needs to be forked since tree node doesn't use the asObject
     // handling in eZPersistentObject
-    static function makeObjectsArray( $array , $with_contentobject = true )
+    static function makeObjectsArray( $array , $with_contentobject = true, $propertiesOverride = null, $lang = null )
     {
         $retNodes = array();
         if ( !is_array( $array ) )

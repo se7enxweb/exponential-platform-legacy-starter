@@ -1,11 +1,14 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
  */
 
+
+if ( !function_exists( 'checkRelationAssignments' ) ) {
 function checkRelationAssignments( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage, $fromLanguage, &$validation )
 {
     $http = eZHTTPTool::instance();
@@ -13,24 +16,8 @@ function checkRelationAssignments( $module, $class, $object, $version, $contentO
     if ( $module->isCurrentAction( 'AddRelatedObject' ) )
     {
         $selectedObjectIDArray = eZContentBrowse::result( 'AddRelatedObject' );
-        $relatedObjects = $object->relatedContentObjectArray( $editVersion, false, 0, array( 'AllRelations' => eZContentObject::RELATION_COMMON ) );
-        $relatedObjectIDArray = array();
-        $objectID = $object->attribute( 'id' );
-
-        foreach (  $relatedObjects as  $relatedObject )
-            $relatedObjectIDArray[] = $relatedObject->attribute( 'id' );
-
         if ( is_array( $selectedObjectIDArray ) )
-        {
-            $db = eZDB::instance();
-            $db->begin();
-            foreach ( $selectedObjectIDArray as $selectedObjectID )
-            {
-                if ( $selectedObjectID != $objectID && !in_array( $selectedObjectID, $relatedObjectIDArray ) )
-                    $object->addContentObjectRelation( $selectedObjectID, $editVersion );
-            }
-            $db->commit();
-        }
+            expContentObjectActions::addRelations( $object, $editVersion, $selectedObjectIDArray );
 
         $module->redirectToView( 'edit', array( $object->attribute( 'id' ), $editVersion, $editLanguage, $fromLanguage ),
                                  null, false, 'content-relation-items' );
@@ -40,12 +27,7 @@ function checkRelationAssignments( $module, $class, $object, $version, $contentO
     {
         $relatedObjectID = eZContentUpload::result( 'RelatedObjectUpload' );
         if ( $relatedObjectID )
-        {
-            $db = eZDB::instance();
-            $db->begin();
-            $object->addContentObjectRelation( $relatedObjectID, $editVersion );
-            $db->commit();
-        }
+            expContentObjectActions::addRelation( $object, $editVersion, $relatedObjectID );
         // We redirect to the edit page to get the correct url,
         // also we use the anchor 'content-relation-items' to make sure the
         // browser scrolls down the relation list (if the anchor exists).
@@ -54,11 +36,15 @@ function checkRelationAssignments( $module, $class, $object, $version, $contentO
         return eZModule::HOOK_STATUS_CANCEL_RUN;
     }
 }
+}
 
+if ( !function_exists( 'storeRelationAssignments' ) ) {
 function storeRelationAssignments( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage )
 {
 }
+}
 
+if ( !function_exists( 'checkRelationActions' ) ) {
 function checkRelationActions( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage, $fromLanguage )
 {
     $http = eZHTTPTool::instance();
@@ -111,12 +97,7 @@ function checkRelationActions( $module, $class, $object, $version, $contentObjec
             {
                 $relatedObjectID = $result['contentobject_id'];
                 if ( $relatedObjectID )
-                {
-                    $db = eZDB::instance();
-                    $db->begin();
-                    $object->addContentObjectRelation( $relatedObjectID, $editVersion );
-                    $db->commit();
-                }
+                    expContentObjectActions::addRelation( $object, $editVersion, $relatedObjectID );
             }
         }
         else
@@ -151,13 +132,7 @@ function checkRelationActions( $module, $class, $object, $version, $contentObjec
             $relationObjectIDs = array();
         }
 
-        $db = eZDB::instance();
-        $db->begin();
-        foreach ( $relationObjectIDs as $relationObjectID )
-        {
-            $object->removeContentObjectRelation( $relationObjectID, $editVersion );
-        }
-        $db->commit();
+        expContentObjectActions::removeRelations( $object, $editVersion, $relationObjectIDs );
 
     }
     if ( $module->isCurrentAction( 'NewObject' ) )
@@ -176,7 +151,17 @@ function checkRelationActions( $module, $class, $object, $version, $contentObjec
             $class = eZContentClass::fetch( $contentClassID );
             $db = eZDB::instance();
             $db->begin();
-            $relatedContentObject = $class->instantiate( false, $sectionID );
+            try
+            {
+                $relatedContentObject = $class->instantiate( false, $sectionID );
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
             $newObjectID = $relatedContentObject->attribute( 'id' );
             $relatedContentVersion = $relatedContentObject->attribute( 'current' );
@@ -185,18 +170,28 @@ function checkRelationActions( $module, $class, $object, $version, $contentObjec
             {
                 $db = eZDB::instance();
                 $db->begin();
-                $assignmentHandler = new eZContentObjectAssignmentHandler( $relatedContentObject, $relatedContentVersion );
-                $sectionID = (int) $assignmentHandler->setupAssignments( array( 'group-name' => 'RelationAssignmentSettings',
-                                                                   'default-variable-name' => 'DefaultAssignment',
-                                                                   'specific-variable-name' => 'ClassSpecificAssignment',
-                                                                   'section-id-wanted' => true,
-                                                                   'fallback-node-id' => $object->attribute( 'main_node_id' ) ) );
+                try
+                {
+                    $assignmentHandler = new eZContentObjectAssignmentHandler( $relatedContentObject, $relatedContentVersion );
+                    $sectionID = (int) $assignmentHandler->setupAssignments( array( 'group-name' => 'RelationAssignmentSettings',
+                                                                       'default-variable-name' => 'DefaultAssignment',
+                                                                       'specific-variable-name' => 'ClassSpecificAssignment',
+                                                                       'section-id-wanted' => true,
+                                                                       'fallback-node-id' => $object->attribute( 'main_node_id' ) ) );
 
-                $http->setSessionVariable( 'ParentObject', array( $object->attribute( 'id' ), $editVersion, $editLanguage ) );
-                $http->setSessionVariable( 'NewObjectID', $newObjectID );
+                    $http->setSessionVariable( 'ParentObject', array( $object->attribute( 'id' ), $editVersion, $editLanguage ) );
+                    $http->setSessionVariable( 'NewObjectID', $newObjectID );
 
-                /* Change section ID to the same one as the main node placement */
-                $db->query("UPDATE ezcontentobject SET section_id = {$sectionID} WHERE id = {$newObjectID}");
+                    /* Change section ID to the same one as the main node placement */
+                    $db->query("UPDATE ezcontentobject SET section_id = {$sectionID} WHERE id = {$newObjectID}");
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
                 $db->commit();
                 $module->redirectToView( 'edit', array( $relatedContentObject->attribute( 'id' ),
                                                         $relatedContentObject->attribute( 'current_version' ),
@@ -206,7 +201,17 @@ function checkRelationActions( $module, $class, $object, $version, $contentObjec
             {
                 $db = eZDB::instance();
                 $db->begin();
-                $relatedContentObject->purge();
+                try
+                {
+                    $relatedContentObject->purge();
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
                 $db->commit();
             }
 
@@ -214,7 +219,9 @@ function checkRelationActions( $module, $class, $object, $version, $contentObjec
         }
     }
 }
+}
 
+if ( !function_exists( 'handleRelationTemplate' ) ) {
 function handleRelationTemplate( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage, $tpl )
 {
     $relatedObjects = $object->relatedContentObjectArray( $editVersion );
@@ -276,7 +283,9 @@ function handleRelationTemplate( $module, $class, $object, $version, $contentObj
     $tpl->setVariable( 'related_contentobjects_id', $relatedObjectsTypedIDArray );
     $tpl->setVariable( 'grouped_related_contentobjects', $groupedRelatedObjects );
 }
+}
 
+if ( !function_exists( 'initializeRelationEdit' ) ) {
 function initializeRelationEdit( $module )
 {
     $module->addHook( 'post_fetch', 'checkRelationAssignments' );
@@ -284,5 +293,11 @@ function initializeRelationEdit( $module )
     $module->addHook( 'action_check', 'checkRelationActions' );
     $module->addHook( 'pre_template', 'handleRelationTemplate' );
 }
+}
+
+
+
+
+
 
 ?>

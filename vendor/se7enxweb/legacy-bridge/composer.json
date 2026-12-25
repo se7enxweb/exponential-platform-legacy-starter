@@ -1,6 +1,6 @@
 {
     "name": "se7enxweb/legacy-bridge",
-    "description": "eZ Publish Legacy bridge for Ibexa 5.x / Symfony 7 — PHP 8.4 compatible",
+    "description": "eZ Publish Legacy bridge for Ibexa 5.x / Symfony 7 — PHP 8.3+",
     "license": "GPL-2.0-or-later",
     "type": "ibexa-bundle",
     "authors": [
@@ -16,15 +16,12 @@
     "minimum-stability": "dev",
     "prefer-stable": true,
     "require": {
-        "php": "^8.4",
-        "se7enxweb/ezpublish-legacy-installer": "^2.0.4",
+        "php": "^8.3",
+        "se7enxweb/exponential-legacy-installer": "^2.2.5",
         "se7enxweb/exponential": "dev-main",
         "se7enxweb/ezplatform-xmltext-fieldtype": "5.x-dev",
         "se7enxweb/sevenx_exponential_platform_v5_database_translator": "dev-main",
         "se7enxweb/ngsymfonytools": "v5.0.x-dev",
-        "se7enxweb/richtext-datatype-bundle": "*",
-        "se7enxweb/site-bundle": "5.0.x-dev",
-        "se7enxweb/site-legacy-bundle": "5.0.x-dev",
         "ibexa/core": "^5.0",
         "symfony/framework-bundle": "^7.4"
     },

@@ -1,3 +1,4 @@
+{def $view_mode_uri=cond( and( is_set( $view_mode ), $view_mode|ne( 'full' ) ), concat( '/view_mode/', $view_mode ), '' )}
 <form method="post"
     action={concat( 'content/versionview/', $object.id, '/', $version.version, '/', $language, '/', $from_language )|ezurl}>
 
@@ -42,7 +43,7 @@
                                 {* Status *}
                                 <p>
                                     <label>{'Status'|i18n( 'design/admin/content/view/versionview' )}:</label>
-                                    {$version.status|choose( 'Draft'|i18n( 'design/admin/content/view/versionview' ), 'Published / current'|i18n( 'design/admin/content/view/versionview' ), 'Pending'|i18n( 'design/admin/content/view/versionview' ), 'Archived'|i18n( 'design/admin/content/view/versionview' ), 'Rejected'|i18n( 'design/admin/content/view/versionview' ) )}
+                                    {$version.status|choose( 'Draft'|i18n( 'design/admin/content/view/versionview' ), 'Published / current'|i18n( 'design/admin/content/view/versionview' ), 'Pending'|i18n( 'design/admin/content/view/versionview' ), 'Archived'|i18n( 'design/admin/content/view/versionview' ), 'Rejected'|i18n( 'design/admin/content/view/versionview' ), 'Untouched draft'|i18n( 'design/admin/content/view/versionview' ), 'Repeat'|i18n( 'design/admin/content/view/versionview' ), 'Queued'|i18n( 'design/admin/content/view/versionview' ) )}
                                 </p>
 
                                 {* Version *}
@@ -84,7 +85,7 @@
                                                     {if eq( $locale_code, $object_languagecode )}checked="checked" {/if} />
                                                 {if $locale_object.is_valid}
                                                     <img src="{$locale_code|flag_icon}" width="18" height="12" alt="{$locale_code}"
-                                                        style="vertical-align: middle;" />
+                                                        class="a4-flag" />
                                                     {$locale_object.intl_language_name|shorten( 16 )}
                                                 {else}
                                                     {'%1 (No locale information available)'|i18n( 'design/admin/content/view/versionview',, array( $locale_code ) )}
@@ -97,7 +98,7 @@
                                             disabled="disabled" />
                                         {if $version.language_list[0].locale.is_valid}
                                             <img src="{$version.language_list[0].language_code|flag_icon}" width="18" height="12"
-                                                alt="{$version.language_list[0].language_code}" style="vertical-align: middle;" />
+                                                alt="{$version.language_list[0].language_code}" class="a4-flag" />
                                             {$version.language_list[0].locale.intl_language_name|shorten( 16 )}
                                         {else}
                                             {'%1 (No locale information available)'|i18n( 'design/admin/content/view/versionview',, array( $version.language_list[0].language_code ) )}
@@ -147,6 +148,23 @@
                                     {/if}
                                 </div>
 
+                                {* View mode: those of content.ini [VersionView] ViewModes[] *}
+                                {def $version_view_modes=cond( ezini_hasvariable( 'VersionView', 'ViewModes', 'content.ini' ), ezini( 'VersionView', 'ViewModes', 'content.ini' ), array( 'full' ) )
+                                     $current_view_mode=cond( is_set( $view_mode ), $view_mode, 'full' )}
+                                {if $version_view_modes|count|gt( 1 )}
+                                <h6>{'View mode'|i18n( 'design/admin/content/view/versionview' )}:</h6>
+                                <div class="block">
+                                {foreach $version_view_modes as $version_view_mode}
+                                    <p>
+                                    <input type="radio" name="SelectedViewMode" value="{$version_view_mode|wash}" {if eq( $version_view_mode, $current_view_mode )}checked="checked"{/if} />&nbsp;{$version_view_mode|wash}
+                                    </p>
+                                {/foreach}
+                                </div>
+                                {else}
+                                <input type="hidden" name="SelectedViewMode" value="{$current_view_mode|wash}" />
+                                {/if}
+                                {undef $version_view_modes $current_view_mode}
+
                                 <div class="block">
                                     <input class="button" type="submit" name="ChangeSettingsButton"
                                         value="{'Update view'|i18n( 'design/admin/content/view/versionview' )}"
@@ -187,8 +205,8 @@
                     {* DESIGN: Header START *}<div class="box-header">
                         <div class="box-ml">
 
-                            <h1 class="context-title"><a href={concat( '/class/view/', $object.contentclass_id )|ezurl}
-                                    onclick="ezpopmenu_showTopLevel( event, 'ClassMenu', ez_createAArray( new Array( '%classID%', {$object.contentclass_id},'%objectID%',{$object.id}, '%nodeID%', {if $node.node_id}{$node.node_id}{else}null{/if}, '%currentURL%','{$node.url|wash( javascript )}')), '{$object.content_class.name|wash(javascript)}', ['class-createnodefeed', 'class-removenodefeed' {if $node.node_id|is_null()}, 'class-history', 'url-alias'{/if}] ); return false;">{$object.content_class.identifier|class_icon( normal, $node.class_name )}</a>&nbsp;{$object.name|wash}&nbsp;[{$object.content_class.name|wash}]
+                            <h1 class="context-title"><a href={concat( '/class/view/', $object.contentclass_id )|ezurl} aria-haspopup="menu" aria-expanded="false"
+                                    data-menu-open="ClassMenu" data-menu-values="{json_encode( hash( '%classID%', $object.contentclass_id, '%objectID%', $object.id, '%nodeID%', $node.node_id, '%currentURL%', $node.url ) )|wash}" data-menu-title="{$object.content_class.name|wash}" data-menu-disable="[&quot;class-createnodefeed&quot;,&quot;class-removenodefeed&quot;{if $node.node_id|is_null()},&quot;class-history&quot;,&quot;url-alias&quot;{/if}]">{$object.content_class.identifier|class_icon( normal, $node.class_name )}</a>&nbsp;{$object.name|wash}&nbsp;[{$object.content_class.name|wash}]
                             </h1>
 
 
@@ -206,10 +224,10 @@
                                 <p class="right translation">
                                     {$object_languagecode|locale().intl_language_name} <img
                                         src="{$object_languagecode|flag_icon}" width="18" height="12"
-                                        alt="{$object_languagecode}" style="vertical-align: middle;" />
+                                        alt="{$object_languagecode}" class="a4-flag" />
                                 </p>
                                 <p class="center full-screen">
-                                    <a href={concat("content/versionview/",$object.id,"/",$view_version.version,"/",$language, "/site_access/", $siteaccess)|ezurl}
+                                    <a href={concat("content/versionview/",$object.id,"/",$view_version.version,"/",$language, "/site_access/", $siteaccess, $view_mode_uri)|ezurl}
                                         target="_blank"><img src={"images/view-fullscreen.png"|ezdesign} /></a>
                                 </p>
                                 <div class="break"></div>
@@ -219,11 +237,9 @@
                             <div class="mainobject-window">
 
                                 <iframe
-                                    src={concat("content/versionview/",$object.id,"/",$view_version.version,"/",$language, "/site_access/", $siteaccess )|ezurl}
+                                    src={concat("content/versionview/",$object.id,"/",$view_version.version,"/",$language, "/site_access/", $siteaccess, $view_mode_uri )|ezurl}
                                     width="100%" height="800">
-                                    Your browser does not support iframes. Please see this <a
-                                        href={concat("content/versionview/",$object.id,"/",$view_version.version,"/",$language, "/site_access/", $siteaccess)|ezurl}>link</a>
-                                    instead.
+                                    {'Your browser does not support iframes. Please see this <a href=%url>link</a> instead.'|i18n( 'design/admin/content/view/versionview',, hash( '%url', concat("content/versionview/",$object.id,"/",$view_version.version,"/",$language, "/site_access/", $siteaccess, $view_mode_uri)|ezurl ) )}
                                 </iframe>
 
                             </div>
@@ -250,6 +266,9 @@
                                         <input class="button" type="submit" name="PreviewPublishButton"
                                             value="{'Publish'|i18n( 'design/admin/content/view/versionview' )}"
                                             title="{'Publish the draft that is being displayed.'|i18n( 'design/admin/content/view/versionview' )}" />
+                                        {if and( ezini( 'NotificationSettings', 'PublishWithoutNotification', 'notification.ini' )|eq( 'enabled' ), fetch( 'user', 'has_access_to', hash( 'module', 'content', 'function', 'publish_without_notification' ) ) )}
+                                        <input class="button" type="submit" name="PreviewPublishNotNotifyButton" value="{'Publish without notification'|i18n( 'design/admin/content/view/versionview' )}" title="{'Publish without notifying the subscribers of its location: no notification mail is sent for this version.'|i18n( 'design/admin/content/view/versionview' )}" />
+                                        {/if}
                                         <input class="button-disabled" type="submit" disabled="disabled" name="BackButton"
                                             value="{'Back'|i18n( 'design/admin/content/view/versionview' )}" />
                                     {else}
@@ -263,7 +282,7 @@
                                             title="{'Publish the draft that is being displayed.'|i18n( 'design/admin/content/view/versionview' )}" />
 
                                         {if is_set( $redirect_uri )}
-                                            <input class="text" type="hidden" name="RedirectURI" value="{$redirect_uri}" />
+                                            <input class="text" type="hidden" name="RedirectURI" value="{$redirect_uri|wash}" />
                                         {/if}
                                         <input class="button" type="submit" name="BackButton"
                                             value="{'Back'|i18n( 'design/admin/content/view/versionview' )}" />

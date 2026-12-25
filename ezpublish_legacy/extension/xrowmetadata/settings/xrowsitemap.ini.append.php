@@ -31,8 +31,8 @@ VideoSitemap=enabled
 AlwaysAdd=enabled
 MobileSitemap=disabled
 
-# If uncommented and set to true, URLs in sitemaps will be generated with https protocol instead of http
-#Https=false
+# Siteaccesses without a sitemap
+# ExcludeSiteaccess[]
 
 [SitemapSettings]
 # here you need to specify every siteaccess a sitemap shall be created for
@@ -40,13 +40,16 @@ MobileSitemap=disabled
 # AvailableSiteAccessList[]
 # AvailableSiteAccessList[]=ger
 # AvailableSiteAccessList[]=eng
-
-# if using HostUri siteaccess matching, you need to specify domain and URI for which the sitemap will be generated
-# you can specify one domain and uri pair per siteaccess
+# Each entry consists of the hostname;uri;accessname[;start|end|part|strict]
 #HostUriMatchMapItems[]
-#HostUriMatchMapItems[ger]=www.xxxxxxxx.de;x_de
-#HostUriMatchMapItems[eng]=www.xxxxxxxx.de;xx_eng
+#HostUriMatchMapItems[]=www.xxxxxxxx.de;de;x_de
+#HostUriMatchMapItems[]=www.xxxxxxxx.de;;xx_de
 MainNodeOnly=false
+
+# If any site accesses use the PathPrefix setting, enter them here
+#PathPrefix[]
+#PathPrefix[]=XXXX;x_de
+#PathPrefix[]=YYYY;x_en
 
 # include or exclude objects of classes listed in ClassFilterArray
 #ClassFilterType=exclude
@@ -102,9 +105,6 @@ MobileMaxWidth=640
 # domain name of the mobile site
 # only use this if you have remove siteaccess enabled
 # MobileDomainName=m.example.com
-
-#Show/hide <changefreq> tag in sitemap nodes
-#DisableChangeFreqTagInSitemapNodes=true
 
 [MobileSitemapSettings]
 # here you need to specify every siteaccess a sitemap shall be created for
@@ -190,4 +190,5 @@ MobileMaxWidth=640
 #Value[]=state
 #Value[]==
 #Value[]=3
-*/?>
+
+*/ ?>

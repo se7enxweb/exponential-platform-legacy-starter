@@ -20,7 +20,7 @@
  *   php tests/bin/ezptestrunner.php --list-suites            # list defined suites
  *   php tests/bin/ezptestrunner.php --list-groups            # list defined groups
  *
- * @copyright Copyright (C) Exponential Open Source Project. All rights reserved.
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @license For full copyright and license information view LICENSE file.
  * @package tests
  */
@@ -53,7 +53,7 @@ if ( !file_exists( EZP_PHPUNIT_XML ) )
 {
     fwrite( STDERR, "ERROR: phpunit.xml not found at " . EZP_PHPUNIT_XML . "\n" );
     fwrite( STDERR, "       This file was added in Exponential 6.0.13.\n" );
-    fwrite( STDERR, "       See doc/bc/6.0/phpunitvXXXX.md for instructions.\n" );
+    fwrite( STDERR, "       See doc/eng-us/bc/6.0/phpunitvXXXX.md for instructions.\n" );
     exit( 2 );
 }
 

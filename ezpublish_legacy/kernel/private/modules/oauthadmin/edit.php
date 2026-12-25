@@ -2,6 +2,7 @@
 /**
  * File containing the oauthadmin/edit view definition
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -12,31 +13,68 @@ $session = ezcPersistentSessionInstance::get();
 
 $module = $Params['Module'];
 
-// @todo Instanciate the session maybe ?
-$applicationId = $Params['ApplicationID'];
-$application = $session->load( 'ezpRestClient', $applicationId );
+$applicationId = (int)$Params['ApplicationID'];
+$application = $applicationId ? $session->loadIfExists( 'ezpRestClient', $applicationId ) : null;
+if ( !$application instanceof ezpRestClient )
+    return $module->handleError( eZError::KERNEL_NOT_AVAILABLE, 'kernel' );
 
-// save the modified application
-eZDebug::writeDebug( $module->currentAction() );
-eZDebug::writeDebug( $_POST );
+$errors = array();
+$isNew = $application->version == ezpRestClient::STATUS_DRAFT;
+$redirectUris = implode( "\n", $application->redirectUris() );
+$clientType = 'confidential';
+$clientIdentifier = '';
 
 if ( $module->isCurrentAction( 'Store') )
 {
-    $application->name = $module->actionParameter( 'Name' );
-
-    // generate id & secret
-    if ( $application->version == ezpRestClient::STATUS_DRAFT )
+    // a field posted as a list (Name[]=...) is no value: (string) of an array is the text "Array"
+    $postedString = function ( $name ) use ( $module ) {
+        $value = $module->hasActionParameter( $name ) ? $module->actionParameter( $name ) : '';
+        return is_string( $value ) ? $value : '';
+    };
+    $name = trim( $postedString( 'Name' ) );
+    $uris = expOAuthRedirectUri::parseList( $module->hasActionParameter( 'RedirectURIs' )
+                                            ? $postedString( 'RedirectURIs' )
+                                            // a form of an earlier design posts the single EndPointURI
+                                            : $postedString( 'EndPointURI' ) );
+    $redirectUris = implode( "\n", $uris );
+    if ( $isNew )
     {
-        $application->client_id = md5( $application->name . uniqid( $application->name ) );
-        $application->client_secret = md5( $application->name . uniqid( $application->name ) );
+        $clientType = $postedString( 'ClientType' ) === 'public' ? 'public' : 'confidential';
+        $clientIdentifier = trim( $postedString( 'ClientIdentifier' ) );
     }
-    $application->description = $module->actionParameter( 'Description' );
-    $application->endpoint_uri = $module->actionParameter( 'EndPointURI' );
-    $application->version = ezpRestClient::STATUS_PUBLISHED;
-    $application->modified = time();
-    $session->update( $application );
+    $public = $isNew ? $clientType === 'public' : $application->isPublic();
 
-    return $module->redirectTo( $module->functionURI( 'list' ) );
+    if ( $name === '' )
+        $errors[] = ezpI18n::tr( 'design/admin/oauthadmin', 'Give the application a name.' );
+    foreach ( expOAuthRedirectUri::validateList( $uris, $public ) as $problem )
+        $errors[] = $problem;
+    if ( $isNew && $clientIdentifier !== '' )
+    {
+        $problem = expOAuthClientRegistration::checkClientId( $clientIdentifier );
+        if ( $problem !== null )
+            $errors[] = $problem;
+    }
+
+    $application->name = $name;
+    $application->description = $postedString( 'Description' );
+
+    if ( !$errors )
+    {
+        // A new application gets its identifier and secret when it is first stored. They come from random_bytes():
+        // the md5 of the name and uniqid() they used to be could be guessed from the name and the time. A public
+        // client gets no secret: it could not keep one.
+        if ( $isNew )
+        {
+            $application->client_id = $clientIdentifier !== '' ? $clientIdentifier : expOAuthClientRegistration::randomClientId();
+            $application->client_secret = $public ? '' : expOAuthClientRegistration::randomSecret();
+        }
+        $application->setRedirectUris( $uris );
+        $application->version = ezpRestClient::STATUS_PUBLISHED;
+        $application->updated = time();
+        $session->update( $application );
+
+        return $module->redirectTo( $module->functionURI( 'view' ) . '/' . $application->id );
+    }
 }
 
 if ( $module->isCurrentAction( 'Discard' ) )
@@ -50,7 +88,12 @@ if ( $module->isCurrentAction( 'Discard' ) )
 $tpl = eZTemplate::factory();
 $tpl->setVariable( 'module', $module );
 $tpl->setVariable( 'application', $application );
-$Result['path'] = array( array( 'url' => false,
+$tpl->setVariable( 'errors', $errors );
+$tpl->setVariable( 'is_new', $isNew );
+$tpl->setVariable( 'redirect_uris', $redirectUris );
+$tpl->setVariable( 'client_type', $clientType );
+$tpl->setVariable( 'client_identifier', $clientIdentifier );
+$Result['path'] = array( array( 'url' => 'oauthadmin/list',
                                 'text' => ezpI18n::tr( 'kernel/oauthadmin', 'oAuth admin' ) ),
                          array( 'url' => false,
                                 'text' => ezpI18n::tr( 'kernel/oauthadmin', 'Edit REST application' ) )
