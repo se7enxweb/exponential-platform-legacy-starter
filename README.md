@@ -1,13 +1,13 @@
 # Exponential Platform Legacy Starter Distribution - Platform v5 — Full Legacy Bridge (Stable; Open Source; Starter Skeleton)
 
-[![PHP](https://img.shields.io/badge/PHP-8.3%2B-8892BF?logo=php&logoColor=white)](https://php.net)
+[![PHP](https://img.shields.io/badge/PHP-8.4%2B-8892BF?logo=php&logoColor=white)](https://php.net)
 [![Symfony](https://img.shields.io/badge/Symfony-7.4%20LTS-000000?logo=symfony&logoColor=white)](https://symfony.com)
 [![Platform](https://img.shields.io/badge/Platform-5.0%20OSS-orange)](https://github.com/se7enxweb)
 [![License: GPL v2 (or any later version)](https://img.shields.io/badge/License-GPL%20v2%20(or%20any%20later%20version)-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)
 [![GitHub issues](https://img.shields.io/github/issues/se7enxweb/exponential-platform-legacy)](https://github.com/se7enxweb/exponential-platform-legacy/issues)
 [![GitHub stars](https://img.shields.io/github/stars/se7enxweb/exponential-platform-legacy?style=social)](https://github.com/se7enxweb/exponential-platform-legacy)
 
-> **Exponential Platform Legacy** is an open-source Digital Experience Platform (DXP/CMS) built on **Symfony 7.4 LTS** with **PHP 8.3+** — and ships with the **full Legacy Bridge enabled by default**, giving you the complete classic eZ Publish legacy kernel, legacy admin interface, and all legacy siteaccesses running live out of the box inside a modern Symfony 7.4 LTS application.
+> **Exponential Platform Legacy** is an open-source Digital Experience Platform (DXP/CMS) built on **Symfony 7.4 LTS** with **PHP 8.4+** — and ships with the **full Legacy Bridge enabled by default**, giving you the complete classic eZ Publish legacy kernel, legacy admin interface, and all legacy siteaccesses running live out of the box inside a modern Symfony 7.4 LTS application.
 
 This is the **DXP v5 Starter Skeleton** with **full Legacy Bridge support by default** — the recommended starting point for all new Exponential Platform Legacy v5 projects. The Legacy Bridge provides a complete, production-quality classic legacy kernel running in parallel with the modern Platform v5 OSS stack, with no friction between the two.
 
@@ -47,12 +47,12 @@ This is an independent, 7x + community-driven continuation of the platform. The 
 
 ## Exponential Platform Legacy Project Status
 
-**Exponential Platform Legacy has made it beyond its end of life in 2021 and survived. The Platform v5 (5.0.x) release line is the new-stack, forward thinking release targeting Symfony 7.4 LTS and PHP 8.3+.**
+**Exponential Platform Legacy has made it beyond its end of life in 2021 and survived. The Platform v5 (5.0.x) release line is the new-stack, forward thinking release targeting Symfony 7.4 LTS and PHP 8.4+.**
 
-The platform is under active development and targeted improvement. The **5.0.x (Platform v5)** release series is the current active development branch. This is the pure single-kernel release and the first major version series to run exclusively on Symfony 7.4 LTS with full PHP 8.3+ support. Ongoing work focuses on:
+The platform is under active development and targeted improvement. The **5.0.x (Platform v5)** release series is the current active development branch. This is the pure single-kernel release and the first major version series to run exclusively on Symfony 7.4 LTS with full PHP 8.4+ support. Ongoing work focuses on:
 
 - Symfony 7.4 LTS new-stack kernel development and stabilisation
-- PHP 8.3 and 8.5 full compatibility and testing
+- PHP 8.4 and 8.5 full compatibility and testing
 - REST API v2, GraphQL, and JWT authentication on Symfony 7.4 LTS
 - Dependency upgrades across Composer and Yarn package ecosystems
 - Security patches and vulnerability triage
@@ -91,12 +91,12 @@ The Legacy Bridge is what makes this skeleton uniquely valuable for teams runnin
 
 ### Recent Improvements to Exponential Platform Legacy
 
-Exponential Platform Legacy v5 (5.0.x) releases run the Exponential Platform v5 OSS new-stack kernel on **Symfony 7.4 LTS** with **PHP 8.3+** — while simultaneously shipping the full **Legacy Bridge by default**, making this the most capable single-project starting point available for the platform. Key improvements in recent releases include:
+Exponential Platform Legacy v5 (5.0.x) releases run the Exponential Platform v5 OSS new-stack kernel on **Symfony 7.4 LTS** with **PHP 8.4+** — while simultaneously shipping the full **Legacy Bridge by default**, making this the most capable single-project starting point available for the platform. Key improvements in recent releases include:
 
-- Symfony 7.4 LTS new-stack kernel with Legacy Bridge on PHP 8.3+
+- Symfony 7.4 LTS new-stack kernel with Legacy Bridge on PHP 8.4+
 - `QueryTranslator*` database driver family — MySQL/MariaDB, PostgreSQL, and SQLite all supported in legacy kernel via a clean extension (`sevenx_exponential_platform_v5_database_translator`) installed by default
 - Full multi-database support in the legacy kernel: run on MySQL 8.0, MariaDB 10.6, PostgreSQL 14+, or SQLite 3.35+ (dev/testing)
-- PHP 8.3 and 8.5 full compatibility and testing across both kernels
+- PHP 8.4 and 8.5 full compatibility and testing across both kernels
 - REST API v2, GraphQL, and JWT authentication on the Platform v5 new stack
 - Dependency upgrades across Composer and Yarn package ecosystems
 - Security patches and vulnerability triage
@@ -265,7 +265,7 @@ For a complete walkthrough of Legacy Bridge installation, configuration, URL rou
 
 | Component | Value |
 |---|---|
-| Language | PHP 8.3+ |
+| Language | PHP 8.4+ |
 | Framework | Symfony 7.4 LTS |
 | CMS Core | Exponential Platform v5 OSS |
 | ORM / DBAL | Doctrine ORM 2.x + DBAL 3.x |

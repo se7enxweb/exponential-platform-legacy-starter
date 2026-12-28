@@ -1,7 +1,7 @@
 # Exponential Platform Legacy v5 — Full Legacy Bridge (Platform v5; Open Source; Starter Skeleton)
 ## Installation & Operations Guide
 
-> **Exponential Platform Legacy v5** is the **full Legacy Bridge release** of Exponential Platform DXP. It ships **two working kernels in one Symfony application**: the modern **Exponential Platform v5 OSS** new-stack kernel on **Symfony 7.4 LTS** with **PHP 8.3+**, and the classic **eZ Publish legacy kernel** running through the `se7enxweb/legacy-bridge` package.
+> **Exponential Platform Legacy v5** is the **full Legacy Bridge release** of Exponential Platform DXP. It ships **two working kernels in one Symfony application**: the modern **Exponential Platform v5 OSS** new-stack kernel on **Symfony 7.4 LTS** with **PHP 8.4+**, and the classic **eZ Publish legacy kernel** running through the `se7enxweb/legacy-bridge` package.
 >
 > Both kernels share a single database, a single `public/index.php` entry point, and a single Composer-managed project. The legacy kernel is **live by default** — no post-install activation is required.
 >
@@ -1174,7 +1174,7 @@ server {
     }
 
     location ~ ^/index\.php(/|$) {
-        fastcgi_pass unix:/var/run/php/php8.3-fpm.sock;
+        fastcgi_pass unix:/var/run/php/php8.4-fpm.sock;
         fastcgi_split_path_info ^(.+\.php)(/.*)$;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
@@ -1534,8 +1534,8 @@ nginx -s reload              # alternative graceful reload
 ### PHP-FPM
 
 ```bash
-systemctl restart php8.3-fpm
-systemctl reload php8.3-fpm  # graceful reload after config changes
+systemctl restart php8.4-fpm
+systemctl reload php8.4-fpm  # graceful reload after config changes
 ```
 
 ### Redis (if used)
