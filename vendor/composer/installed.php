@@ -424,7 +424,7 @@
         'ezsystems/ezfind-ls' => array(
             'dev_requirement' => false,
             'replaced' => array(
-                0 => 'v3.0.21',
+                0 => 'v3.0.22',
             ),
         ),
         'ezsystems/ezplatform-admin-ui' => array(
@@ -851,9 +851,9 @@
             'dev_requirement' => false,
         ),
         'league/commonmark' => array(
-            'pretty_version' => '2.10.15',
-            'version' => '2.10.15.0',
-            'reference' => '6834fd5fd833f721fdfe2786b91a06516a47acd9',
+            'pretty_version' => '2.11.1',
+            'version' => '2.11.1.0',
+            'reference' => '8e4f42619bc20a38add5d6b901420d5fea19b98d',
             'type' => 'library',
             'install_path' => __DIR__ . '/../league/commonmark',
             'aliases' => array(),
@@ -2024,9 +2024,9 @@
             'dev_requirement' => false,
         ),
         'se7enxweb/exp_find' => array(
-            'pretty_version' => 'v3.0.21',
-            'version' => '3.0.21.0',
-            'reference' => 'ff7fc0137e79a3cef6ebe7a4002d4a952b274418',
+            'pretty_version' => 'v3.0.22',
+            'version' => '3.0.22.0',
+            'reference' => 'd5af9db9d8ea33a29d6297ced0db44f2a216586b',
             'type' => 'exponential-extension',
             'install_path' => __DIR__ . '/../../ezpublish_legacy/extension/ezfind',
             'aliases' => array(),
@@ -2541,19 +2541,19 @@
         'se7enxweb/ezfind' => array(
             'dev_requirement' => false,
             'replaced' => array(
-                0 => 'v3.0.21',
+                0 => 'v3.0.22',
             ),
         ),
         'se7enxweb/ezfind-ls' => array(
             'dev_requirement' => false,
             'replaced' => array(
-                0 => 'v3.0.21',
+                0 => 'v3.0.22',
             ),
         ),
         'se7enxweb/ezflow' => array(
-            'pretty_version' => 'v6.1.20',
-            'version' => '6.1.20.0',
-            'reference' => '9d557242631163c303459483297ddee91ace671b',
+            'pretty_version' => 'v6.1.21',
+            'version' => '6.1.21.0',
+            'reference' => 'ef681dcbc45b6209e3510036df999f51eeaf10c5',
             'type' => 'exponential-extension',
             'install_path' => __DIR__ . '/../../ezpublish_legacy/extension/ezflow',
             'aliases' => array(),
@@ -2562,7 +2562,7 @@
         'se7enxweb/ezflow-ls-extension' => array(
             'dev_requirement' => false,
             'replaced' => array(
-                0 => 'v6.1.20',
+                0 => 'v6.1.21',
             ),
         ),
         'se7enxweb/ezgmaplocation' => array(
@@ -3073,9 +3073,9 @@
             'dev_requirement' => false,
         ),
         'se7enxweb/sevenx_smarty' => array(
-            'pretty_version' => 'v1.0.0',
-            'version' => '1.0.0.0',
-            'reference' => '1cda8850e60b2821aba4f280abd3a2c1889cd0d0',
+            'pretty_version' => 'v1.0.1',
+            'version' => '1.0.1.0',
+            'reference' => '0867777cf454820bc950e8a7e4663c347dd07f10',
             'type' => 'exponential-extension',
             'install_path' => __DIR__ . '/../../ezpublish_legacy/extension/sevenx_smarty',
             'aliases' => array(),
@@ -3283,9 +3283,9 @@
             'dev_requirement' => false,
         ),
         'smarty/smarty' => array(
-            'pretty_version' => 'v5.9.1',
-            'version' => '5.9.1.0',
-            'reference' => '0bf498be1fa80e71de6c0ad4cfb4b724e59ad21e',
+            'pretty_version' => 'v5.9.5',
+            'version' => '5.9.5.0',
+            'reference' => '9ec3f10379582ca3623859c64f99ff978a49fa96',
             'type' => 'library',
             'install_path' => __DIR__ . '/../smarty/smarty',
             'aliases' => array(),
@@ -4081,9 +4081,9 @@
             'dev_requirement' => false,
         ),
         'twig/twig' => array(
-            'pretty_version' => 'v3.32.0',
-            'version' => '3.32.0.0',
-            'reference' => '2b7fbfe19db684d368a8543aa6c36cca915a1c65',
+            'pretty_version' => 'v3.32.1',
+            'version' => '3.32.1.0',
+            'reference' => '8e37d923b298a6a82023b741ec49db46bf443689',
             'type' => 'library',
             'install_path' => __DIR__ . '/../twig/twig',
             'aliases' => array(),
