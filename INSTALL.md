@@ -82,7 +82,7 @@
 
 ### PHP
 
-- **PHP 8.3+** (PHP 8.3 or 8.5 strongly recommended)
+- **PHP 8.4+** (the packages committed in `vendor/` need it; PHP 8.5 strongly recommended)
 - Required extensions: `gd` or `imagick`, `curl`, `json`, `pdo_mysql` or `pdo_pgsql` or `pdo_sqlite`, `xsl`, `xml`, `intl`, `mbstring`, `opcache`, `ctype`, `iconv`
 - For SQLite: `pdo_sqlite` + `sqlite3` PHP extensions (usually bundled with PHP; verify with `php -m | grep -i sqlite`)
 - `memory_limit` ≥ 256M (512M recommended) — set in `php.ini` or `.htaccess`; restart the web server after changes
@@ -185,7 +185,7 @@ sudo mv composer.phar /usr/local/bin/composer
 
 | Component | Minimum | Recommended |
 |---|---|---|
-| PHP | 8.3 | 8.3 or 8.5 |
+| PHP | 8.4 | 8.5 |
 | Composer | 2.x | latest 2.x |
 | Node.js | 20 LTS | 20 LTS (via nvm) |
 | Yarn | 1.x | 1.22.22 (corepack) |

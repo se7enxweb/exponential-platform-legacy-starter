@@ -283,7 +283,7 @@ For a complete walkthrough of Legacy Bridge installation, configuration, URL rou
 
 ## Requirements
 
-- PHP 8.3+ (PHP 8.3 or 8.5 recommended)
+- PHP 8.4+ (the packages committed in `vendor/` need it; PHP 8.5 recommended)
 - A web server: Apache 2.4 or Nginx 1.18+
 - A database server: MySQL 8.0+, MariaDB 10.3+, PostgreSQL 14+, or SQLite 3.35+ (dev/testing)
 - Composer 2.x
@@ -294,7 +294,7 @@ For a complete walkthrough of Legacy Bridge installation, configuration, URL rou
 
 | Component | Minimum | Recommended |
 |---|---|---|
-| PHP | 8.3 | 8.3 or 8.5 |
+| PHP | 8.4 | 8.5 |
 | Composer | 2.x | latest 2.x |
 | Node.js | 20 LTS | 20 LTS (via nvm) |
 | Yarn | 1.x | 1.22.22 (corepack) |
