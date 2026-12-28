@@ -11,7 +11,7 @@
     "@symfony/webpack-encore": "^5.1.0",
     "@types/react-dom": "^19.1.2",
     "@types/react": "^19.1.2",
-    "ckeditor5": "^45.0.0",
+    "ckeditor5": "^48.5.1",
     "core-js": "^3.0.0",
     "file-loader": "^6.0.0",
     "fork-ts-checker-webpack-plugin": "^7.0.0",
