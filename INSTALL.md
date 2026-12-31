@@ -1605,12 +1605,14 @@ php bin/console cache:clear
 
 ### Update Composer packages
 
+Projects created with 1.0.0.2 or older: follow ["Updating an older project"](https://github.com/se7enxweb/exponential-platform-legacy/blob/5.x/INSTALL.md#updating-an-older-project) first.
+
 ```bash
 # Update all packages within constraints
 composer update
 
-# Update a single package
-composer update se7enxweb/exponential-platform-dxp-core
+# Update only the Platform packages and what they need
+composer update se7enxweb/exponential-platform-dxp --with-all-dependencies
 
 # After update, always run:
 php bin/console doctrine:migration:migrate --allow-no-migration
@@ -2763,7 +2765,7 @@ composer install --no-dev -o            # production + optimised autoloader
 
 # ── Updating ───────────────────────────────────────────────────────────────
 composer update                         # update all within constraints
-composer update se7enxweb/exponential-platform-dxp-core   # update one package
+composer update se7enxweb/exponential-platform-dxp --with-all-dependencies   # only the Platform packages
 composer update --dry-run               # preview without applying
 
 # ── Autoloader ─────────────────────────────────────────────────────────────
