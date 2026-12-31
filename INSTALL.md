@@ -72,7 +72,7 @@
     - [22c. SQLite → PostgreSQL](#22c-sqlite--postgresql)
     - [22d. MySQL / MariaDB → PostgreSQL](#22d-mysql--mariadb--postgresql)
     - [22e. PostgreSQL → MySQL / MariaDB](#22e-postgresql--mysql--mariadb)
-    - [22f. SQL Server and Oracle](#21f-sql-server-and-oracle)
+    - [22f. SQL Server and Oracle](#22f-sql-server-and-oracle)
     - [22g. Post-conversion checklist](#22g-post-conversion-checklist)
 23. [Complete CLI Reference](#23-complete-cli-reference)
 
@@ -1955,7 +1955,7 @@ pip install sqlite3-to-mysql
 
 ---
 
-### 21a. Any → SQLite (go to SQLite)
+### 22a. Any → SQLite (go to SQLite)
 
 #### From MySQL / MariaDB → SQLite
 
@@ -2006,7 +2006,7 @@ Fix permissions and clear caches (see Section 5c steps 4–5).
 
 ---
 
-### 21b. SQLite → MySQL / MariaDB
+### 22b. SQLite → MySQL / MariaDB
 
 Create the target database first (see Section 5 — Database Setup).
 
@@ -2042,7 +2042,7 @@ DATABASE_VERSION=mariadb-10.6.0   # or MySQL version e.g. 8.0
 
 ---
 
-### 21c. SQLite → PostgreSQL
+### 22c. SQLite → PostgreSQL
 
 Use [pgloader](https://pgloader.io/):
 
@@ -2078,7 +2078,7 @@ DATABASE_VERSION=16
 
 ---
 
-### 21d. MySQL / MariaDB → PostgreSQL
+### 22d. MySQL / MariaDB → PostgreSQL
 
 Use [pgloader](https://pgloader.io/) — this is its primary, most mature use-case:
 
@@ -2125,7 +2125,7 @@ DATABASE_VERSION=16
 
 ---
 
-### 21e. PostgreSQL → MySQL / MariaDB
+### 22e. PostgreSQL → MySQL / MariaDB
 
 #### Step 1 — Export each table as CSV from PostgreSQL
 
@@ -2188,7 +2188,7 @@ DATABASE_VERSION=mariadb-10.6.0
 
 ---
 
-### 21f. SQL Server and Oracle
+### 22f. SQL Server and Oracle
 
 Both are in preparation. Do not use them for a site yet: no released version of this line, up to 5.1.6, works on them.
 
@@ -2197,7 +2197,7 @@ describe such a move.
 
 ---
 
-### 21g. Post-conversion checklist
+### 22g. Post-conversion checklist
 
 After any database engine switch, run through every item:
 
