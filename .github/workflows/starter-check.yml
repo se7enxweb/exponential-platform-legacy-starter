@@ -144,6 +144,10 @@ jobs:
           check /legacy_admin/user/login Login
           exit $fail
 
+      - name: Stored files survive a cache clear
+        working-directory: ${{ runner.temp }}/starter
+        run: php .github/scripts/default_filesystem.php
+
       - name: Logs
         if: failure()
         run: |
